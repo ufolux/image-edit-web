@@ -107,13 +107,13 @@ export class Stage {
     c.on('selection:updated', sel);
     c.on('selection:cleared', sel);
     this.wireViewInput();
-    new ResizeObserver(() => this.layout()).observe(host);
+    new ResizeObserver(() => requestAnimationFrame(() => this.layout())).observe(host);
   }
 
   // ---------- 图片 ----------
 
   open(src: Source): void {
-    freeCanvas(this.source?.canvas);
+    if (this.source !== src) freeCanvas(this.source?.canvas);
     this.mips.forEach(freeCanvas);
     this.mips = [];
     this.source = src;
@@ -130,9 +130,8 @@ export class Stage {
 
   get dirty(): boolean { return this.history.canUndo; }
 
-  /** 打开图片并恢复到草稿里的状态。撤销一次就回到原图。 */
-  async openWith(src: Source, snap: Snapshot): Promise<void> {
-    this.open(src);
+  /** 恢复到草稿里的状态。撤销一次就回到原图。 */
+  async restore(snap: Snapshot): Promise<void> {
     this.history.push(snap);
     await this.apply(snap);
   }

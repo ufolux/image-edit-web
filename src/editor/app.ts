@@ -94,7 +94,7 @@ export async function openDraft(d: DraftSource, state: DraftState): Promise<bool
     if (src.w !== d.w || src.h !== d.h) return false;
     begin(src);
     sourceSaved = draftSaved = true;
-    await stage.openWith(src, state.snapshot as Snapshot);
+    await stage.restore(state.snapshot as Snapshot);
     exported = false;
     return true;
   } catch (e) {
