@@ -42,7 +42,8 @@ input.file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-ev
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
 .primary:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
 .ghost { background: var(--card); border: 1px solid var(--line); }
-.ghost:hover { border-color: var(--accent); color: var(--accent); }
+.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.ghost:disabled { opacity: .45; cursor: default; }
 .ghost.danger { color: var(--danger); }
 .ghost.danger:hover { border-color: var(--danger); }
 
@@ -91,7 +92,8 @@ output, .info, .meta, #multi-count { unicode-bidi: plaintext; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; font-weight: 600; }
 .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
-.swatches, .swatch-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.swatch-row { display: contents; }
 .swatch { width: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 50%; background: var(--c); }
 .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 #color, #frame-color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
@@ -204,10 +206,11 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .props-head { min-height: 40px; }
   .size-row .field-name { margin-bottom: 0; }
   .props-head .ghost { min-height: 40px; }
-  .swatches, .swatch-row { gap: 8px; }
+  .swatches { gap: 8px; }
   .swatch { width: 32px; height: 32px; }
   .tools { grid-row: 3; flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); gap: 0; border: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .tools button { flex: 1 0 auto; min-width: 44px; min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
+  .tools button { flex: 1 0 auto; /* 右边露出半个按钮，看得出还能往后滑 */
+    min-width: 47px; min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
   .editing .top { gap: 4px; min-height: 52px; padding-block: 4px; }
   .editing .brand span, .editing .brand .logo, .editing .lang, .editing .zoom { display: none !important; }
   .editing .brand .house { display: block; }

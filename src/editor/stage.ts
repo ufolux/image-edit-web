@@ -123,7 +123,10 @@ export class Stage {
     c.on('selection:updated', sel);
     c.on('selection:cleared', sel);
     this.wireViewInput();
-    new ResizeObserver(() => requestAnimationFrame(() => this.layout())).observe(host);
+    // 不用 ResizeObserver：WebKit 会不时抛出 “loop completed” 错误。
+    // 画布大小只跟着窗口、语言和工具栏变，在这几处重新量就够了
+    addEventListener('resize', () => this.layout());
+    visualViewport?.addEventListener('resize', () => this.layout());
   }
 
   // ---------- 图片 ----------
@@ -438,6 +441,7 @@ export class Stage {
       this.canvas.discardActiveObject();
       if (box !== JSON.stringify(this.box)) this.fit();
     }
+    this.layout();
     this.canvas.defaultCursor = DRAW_TOOLS.includes(tool) ? 'crosshair' : tool === 'text' ? 'text' : 'default';
     this.canvas.selection = (tool === 'select' || tool === 'sticker') && !matchMedia('(pointer: coarse)').matches;
     this.updateTargets();
@@ -713,9 +717,10 @@ export class Stage {
 
   // ---------- 视图 ----------
 
-  private layout(): void {
+  /** 按容器重新量画布大小，没变就什么都不做。 */
+  layout(): void {
     const { clientWidth: w, clientHeight: h } = this.host;
-    if (!w || !h) return;
+    if (!w || !h || (w === this.canvas.width && h === this.canvas.height)) return;
     this.canvas.setDimensions({ width: w, height: h });
     if (this.fitted) this.fit(); else this.onView();
   }

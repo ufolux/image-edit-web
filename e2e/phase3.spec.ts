@@ -250,3 +250,14 @@ test('加了背景后，打码不会露到圆角外，裁剪仍按原图', async
   const sq = await exportAs(page);
   expect([sq.w, sq.h]).toEqual([600, 600]);
 });
+
+test('窗口变大变小，图片仍然居中，画图位置不变', async ({ page, isMobile }) => {
+  test.skip(isMobile, '手机上没有可拖动的窗口');
+  await start(page);
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await settle(page);
+  await tool(page, 'rect');
+  await page.locator('[data-color="#111111"]').click();
+  await drag(page, [100, 60], [300, 200]);
+  nearby(await exportAs(page), 100, 130, [17, 17, 17, 255]);
+});

@@ -655,5 +655,5 @@ function sync(): void {
   syncFrame();
 }
 stage.onChange = sync;
-onLang(() => { labelFrame(); quadBox.label(); sync(); syncCrop(); checkSize(); });
+onLang(() => { stage.layout(); labelFrame(); quadBox.label(); sync(); syncCrop(); checkSize(); });
 sync();
