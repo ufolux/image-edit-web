@@ -209,8 +209,8 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .swatches { gap: 8px; }
   .swatch { width: 32px; height: 32px; }
   .tools { grid-row: 3; flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); gap: 0; border: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .tools button { flex: 1 0 auto; /* 右边露出半个按钮，看得出还能往后滑 */
-    min-width: 47px; min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
+  .tools button { flex: 1 0 auto; /* 一屏放 8 个半，右边露出半个，看得出还能往后滑 */
+    min-width: max(40px, calc((100vw - 4px) / 8.5)); min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
   .editing .top { gap: 4px; min-height: 52px; padding-block: 4px; }
   .editing .brand span, .editing .brand .logo, .editing .lang, .editing .zoom { display: none !important; }
   .editing .brand .house { display: block; }

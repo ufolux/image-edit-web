@@ -6,7 +6,7 @@ test('demo', async ({ page, browser, isMobile }) => {
   test.skip(!['chrome', 'iphone'].includes(test.info().project.name));
   mkdirSync('demo', { recursive: true });
   const n = test.info().project.name;
-  const mk = async (html: string, w: number, h: number) => { const p = await browser.newPage({ viewport: { width: w, height: h }, locale: 'zh-CN' }); await p.setContent(html); const b = await p.screenshot(); await p.close(); return b; };
+  const mk = async (html: string, w: number, h: number) => { const p = await browser.newPage({ viewport: { width: w, height: h }, locale: 'zh-CN', isMobile: false, deviceScaleFactor: 1, hasTouch: false }); await p.setContent(html); const b = await p.screenshot(); await p.close(); return b; };
   const rows = ['确认第二季度的产品目标', '整理用户反馈，列出前三项', '下周三前完成首页改版', '准备五月的发布说明'].map((t, i) => `<p>${i + 1}. ${t}</p>`).join('');
   const doc = await mk(`<body style="margin:0;height:750px;background:linear-gradient(120deg,#8a6a4c,#5f4630);perspective:900px;font-family:sans-serif;overflow:hidden"><div style="position:absolute;left:330px;top:70px;width:520px;height:600px;background:#fdfcf8;padding:46px;box-sizing:border-box;transform:rotateX(38deg) rotateZ(-14deg);box-shadow:0 30px 60px #0008;font-size:26px;color:#222"><h1 style="margin:0 0 20px;font-size:44px">会议纪要</h1>${rows}<hr><p style="color:#777">4 月 8 日 · 项目组</p></div></body>`, 1200, 750);
   const card = (c: string, a: string, b: string) => `<div style="flex:1;background:#fff;border:1px solid #e3e8ef;border-radius:12px;padding:20px"><div style="color:#64748b;font-size:18px">${a}</div><div style="font-size:40px;font-weight:700;color:${c}">${b}</div></div>`;
@@ -16,7 +16,9 @@ test('demo', async ({ page, browser, isMobile }) => {
   const mv = async (a: { x: number; y: number }, b: { x: number; y: number }) => { await page.mouse.move(a.x, a.y); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(a.x + (b.x - a.x) * i / 6, a.y + (b.y - a.y) * i / 6); await page.mouse.up(); await settle(page); };
   await open(doc);
   // 文件四角的位置从图里算：和上面的 CSS 变换一致
-  const q = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div style="position:fixed;left:0;top:0;width:1200px;height:750px;perspective:900px;visibility:hidden"><div style="position:absolute;left:330px;top:70px;width:520px;height:600px;transform:rotateX(38deg) rotateZ(-14deg)">' + ['left:0;top:0', 'right:0;top:0', 'right:0;bottom:0', 'left:0;bottom:0'].map((s) => `<i style="position:absolute;width:1px;height:1px;${s}"></i>`).join('') + '</div></div>'; document.body.append(d); const r = [...d.querySelectorAll('i')].map((e) => { const b = e.getBoundingClientRect(); return [b.x, b.y]; }); d.remove(); return r; });
+  const qp = await browser.newPage({ viewport: { width: 1200, height: 750 }, isMobile: false, deviceScaleFactor: 1, hasTouch: false });
+  const q = await qp.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div style="position:fixed;left:0;top:0;width:1200px;height:750px;perspective:900px;visibility:hidden"><div style="position:absolute;left:330px;top:70px;width:520px;height:600px;transform:rotateX(38deg) rotateZ(-14deg)">' + ['left:0;top:0', 'right:0;top:0', 'right:0;bottom:0', 'left:0;bottom:0'].map((s) => `<i style="position:absolute;width:1px;height:1px;${s}"></i>`).join('') + '</div></div>'; document.body.append(d); const r = [...d.querySelectorAll('i')].map((e) => { const b = e.getBoundingClientRect(); return [b.x, b.y]; }); d.remove(); return r; });
+  await qp.close();
   await tool(page, 'persp');
   for (const [i, [x, y]] of q.entries()) { const b = (await page.locator(`[data-corner="${i}"]`).boundingBox())!; await mv({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, await at(x, y, 1200, 750)); }
   await page.screenshot({ path: `demo/${n}-1.png` });
