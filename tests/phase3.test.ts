@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { START_FRAME, frameBox, frameRadius } from '../src/core/frame';
 import {
-  IDENTITY, apply, applyOp, boundsAfter, crop, depth, invert, isConvex, localAffine, mul, perspective, quadSize, rotate90, scaleOf, startGeo, type Hom, type Quad,
+  IDENTITY, apply, applyOp, boundsAfter, crop, depth, invert, isConvex, localAffine, mul, perspective, quadAspect, quadSize, rotate90, scaleOf, startGeo, type Hom, type Quad,
 } from '../src/core/geometry';
 import { warpRows } from '../src/core/warp';
 import { STICKERS, stickerSvg } from '../src/editor/stickers';
@@ -53,14 +53,33 @@ describe('透视', () => {
     expect(isConvex([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 100 }])).toBe(false);
     expect(isConvex([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 50 }, { x: 0, y: 100 }])).toBe(false);
   });
-  it('输出大小取较长的边，指定比例时按横竖自动摆', () => {
+  it('按相机成像反推原来的宽高比', () => {
+    // 把一张 w×h 的纸放在镜头前转几个角度，投影出四个角，再反推
+    const shoot = (w: number, h: number, f: number, rx: number, ry: number, rz: number): Quad => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+      let [x, y, z] = [(sx * w) / 2, (sy * h) / 2, 0];
+      [x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)];
+      [y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)];
+      [x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
+      const k = f / (1500 + z);
+      return { x: 800 + x * k, y: 600 + y * k };
+    }) as unknown as Quad;
+    const c = { x: 800, y: 600 };
+    for (const [w, h] of [[520, 600], [600, 520], [210, 297], [800, 450]]) {
+      for (const [rx, ry, rz] of [[0.6, 0, -0.25], [0.5, 0.4, 0.1], [-0.4, 0.5, 0.2]]) {
+        expect(quadAspect(shoot(w, h, 1300, rx, ry, rz), c, 1600), `${w}×${h} ${rx} ${ry} ${rz}`).toBeCloseTo(w / h, 2);
+      }
+      // 只朝一个方向歪时推不出焦距，用常见值，误差在 6% 以内
+      expect(Math.abs(quadAspect(shoot(w, h, 1300, 0.6, 0, 0), c, 1600) / (w / h) - 1)).toBeLessThan(0.06);
+      expect(quadAspect(shoot(w, h, 1300, 0, 0, 0.3), c, 1600)).toBeCloseTo(w / h, 6);
+    }
+  });
+  it('输出大小面积不变，超过上限会缩小', () => {
     const r: Quad = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 200 }, { x: 0, y: 200 }];
-    expect(quadSize(r, null)).toEqual({ w: 400, h: 200 });
-    const a4 = quadSize(r, Math.SQRT2);
-    expect(a4.w / a4.h).toBeCloseTo(Math.SQRT2, 1);
-    const tall = quadSize([r[0], { x: 200, y: 0 }, { x: 200, y: 400 }, { x: 0, y: 400 }], Math.SQRT2);
-    expect(tall.h).toBeGreaterThan(tall.w);
-    const small = quadSize(r, null, 20_000);
+    expect(quadSize(r, 2)).toEqual({ w: 400, h: 200 });
+    const a4 = quadSize(r, Math.SQRT1_2);
+    expect(a4.w / a4.h).toBeCloseTo(Math.SQRT1_2, 1);
+    expect(a4.w * a4.h).toBeGreaterThan(79_000);
+    const small = quadSize(r, 2, 20_000);
     expect(small.w * small.h).toBeLessThanOrEqual(20_000);
   });
   it('打码框拉正后仍盖住原来的内容', () => {
@@ -122,4 +141,8 @@ it('每个贴纸都有图，许可文件也在', () => {
   expect(new Set(STICKERS.map(([n]) => n)).size).toBe(40);
   for (const [name] of STICKERS) expect(stickerSvg(name), name).toMatch(/^<svg width="32" height="32"/);
   expect(existsSync(new URL('../src/editor/stickers/LICENSE', import.meta.url))).toBe(true);
+});
+
+it('测试图里的文件是横放的', () => {
+  expect(quadAspect([{ x: 200, y: 80 }, { x: 600, y: 120 }, { x: 700, y: 460 }, { x: 80, y: 420 }], { x: 400, y: 250 }, 800)).toBeGreaterThan(1);
 });

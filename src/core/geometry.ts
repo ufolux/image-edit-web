@@ -159,16 +159,39 @@ function squareTo([p0, p1, p2, p3]: Quad): Hom {
   ];
 }
 
-/** 拉正后的大小：取对边里较长的，细节不丢。给了比例（长边比短边）就保持面积、改成这个比例。 */
-export function quadSize(q: Quad, ratio: number | null, maxPixels = Infinity, maxSide = Infinity): { w: number; h: number } {
-  let w = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
-  let h = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
-  if (ratio) {
-    const r = w >= h ? ratio : 1 / ratio;
-    w = Math.sqrt(w * h * r);
-    h = w / r;
-  }
-  const fit = fitWithin(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), maxPixels, maxSide);
+const edges = (q: Quad) => ({ w: Math.max(dist(q[0], q[1]), dist(q[3], q[2])), h: Math.max(dist(q[0], q[3]), dist(q[1], q[2])) });
+
+/**
+ * 估计长方形原本的宽高比。斜着拍时近大远小，直接量边长会把文件拉宽或压扁；
+ * 这里按相机成像反推（Zhang 和 He 的白板扫描算法）。
+ * @param center 镜头中心，一般就是照片中心
+ * @param long 照片长边，用来判断推出的焦距合不合理
+ */
+export function quadAspect(q: Quad, center: Pt, long: number): number {
+  type V = [number, number, number];
+  const [m1, m2, m4, m3] = q.map((p): V => [(p.x - center.x) / long, (p.y - center.y) / long, 1]);
+  const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const k2 = dot(cross(m1, m4), m3) / dot(cross(m2, m4), m3);
+  const k3 = dot(cross(m1, m4), m2) / dot(cross(m3, m4), m2);
+  const n2 = m2.map((v, i) => k2 * v - m1[i]);
+  const n3 = m3.map((v, i) => k3 * v - m1[i]);
+  // 焦距和长边的比。对边几乎平行时推不出来，用手机主摄常见的值
+  const f2 = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2]);
+  const usable = Math.abs(n2[2]) > 0.02 && Math.abs(n3[2]) > 0.02 && f2 > 0;
+  const f = usable ? clamp(Math.sqrt(f2), 0.5, 3) : 0.8;
+  const len = (n: number[]) => Math.hypot(n[0] / f, n[1] / f, n[2]);
+  const aspect = len(n2) / len(n3);
+  const { w, h } = edges(q);
+  // 和边长差得太离谱，多半不是照片，按边长算
+  return Number.isFinite(aspect) && Math.abs(Math.log((aspect * h) / w)) < Math.log(2.5) ? aspect : w / h;
+}
+
+/** 拉正后的大小：面积和原来相当，细节不丢。aspect 是宽比高。 */
+export function quadSize(q: Quad, aspect: number, maxPixels = Infinity, maxSide = Infinity): { w: number; h: number } {
+  const e = edges(q);
+  const w = Math.sqrt(e.w * e.h * aspect);
+  const fit = fitWithin(Math.max(1, Math.round(w)), Math.max(1, Math.round(w / aspect)), maxPixels, maxSide);
   return { w: fit.w, h: fit.h };
 }
 

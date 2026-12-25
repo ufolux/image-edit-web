@@ -376,6 +376,11 @@ export class Stage {
     this.onChange();
   }
 
+  /** 镜头中心现在在画面的哪里。裁剪过的照片，它不在正中间。 */
+  get lens(): Pt { return this.source && !isHom(this.geo.m) ? apply(this.geo.m, { x: this.source.w / 2, y: this.source.h / 2 }) : { x: this.geo.w / 2, y: this.geo.h / 2 }; }
+  /** 整张照片的长边按现在的缩放算有多长。 */
+  get lensLong(): number { return this.source && !isHom(this.geo.m) ? Math.max(this.source.w, this.source.h) * scaleOf(this.geo.m) : Math.max(this.geo.w, this.geo.h); }
+
   // ---------- 几何和调色 ----------
 
   /** 应用一步几何操作，标注跟着走。 */

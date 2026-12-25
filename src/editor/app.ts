@@ -1,7 +1,7 @@
 import { NO_ADJUST, PRESETS, type Adjust, type Preset } from '../core/adjust';
 import { formatBytes, formatFor, outputName, type Format } from '../core/format';
 import { GRADIENTS, START_FRAME, frameBox, type Frame } from '../core/frame';
-import { crop, flip, perspective, quadSize, resize, rotate90, straighten } from '../core/geometry';
+import { crop, flip, perspective, quadAspect, quadSize, resize, rotate90, straighten } from '../core/geometry';
 import { $, all, press, toast } from '../dom';
 import { onLang, t, translate, type Key } from '../i18n';
 import { freeCanvas } from '../io/canvas';
@@ -251,7 +251,12 @@ stage.onView = () => { cropBox.place(); quadBox.place(); $('zoom-out-label').tex
 
 const QUAD_RATIOS: Record<string, number | null> = { auto: null, A4: Math.SQRT2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 };
 let quadRatio = 'auto';
-const quadOut = () => quadSize(quadBox.quad, QUAD_RATIOS[quadRatio], MAX_PIXELS, MAX_SIDE);
+function quadOut(): { w: number; h: number } {
+  const auto = quadAspect(quadBox.quad, stage.lens, stage.lensLong);
+  const r = QUAD_RATIOS[quadRatio];
+  // 选了比例时，横放还是竖放按照片里的样子
+  return quadSize(quadBox.quad, r ? (auto >= 1 ? r : 1 / r) : auto, MAX_PIXELS, MAX_SIDE);
+}
 function syncPersp(): void {
   if (stage.tool !== 'persp') return;
   const { w, h } = quadOut();
