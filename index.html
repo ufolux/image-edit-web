@@ -59,7 +59,10 @@
       <div class="stage" id="stage"><canvas id="canvas"></canvas></div>
       <aside class="panel" data-i18n-label="panel.label">
         <section data-panel="props">
-          <p class="hint" id="hint"></p>
+          <div class="props-head">
+            <p class="hint" id="hint"></p>
+            <button type="button" class="ghost danger" id="delete" hidden><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="prop.delete"></span></button>
+          </div>
           <div data-field id="f-mode" hidden>
             <span class="field-name" data-i18n="redact.mode"></span>
             <div class="chips">
@@ -78,7 +81,6 @@
           <label class="slider" data-field id="f-font" hidden><span data-i18n="prop.font"></span><input type="range" id="font" min="12" max="200" value="0" /></label>
           <label class="slider" data-field id="f-strength" hidden><span data-i18n="redact.strength"></span><input type="range" id="strength" min="1" max="5" value="0" /></label>
           <label class="check" data-field id="f-outline" hidden><input type="checkbox" id="outline" /><span data-i18n="prop.outline"></span></label>
-          <button type="button" class="ghost danger" id="delete" hidden><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="prop.delete"></span></button>
         </section>
 
         <section data-panel="crop" hidden>

@@ -61,7 +61,7 @@ export class Stage {
   geo: Geo = startGeo(1, 1);
   adjust: Adjust = NO_ADJUST;
   tool: Tool = 'select';
-  props: Props = { color: '#e5342b', stroke: 6, font: 50, outline: true, mode: 'mosaic', redactColor: '#111111', strength: 3 };
+  props: Props = { color: '#e5342b', stroke: 8, font: 50, outline: true, mode: 'mosaic', redactColor: '#111111', strength: 3 };
   /** 状态变了（选中、历史、工具），界面需要刷新 */
   onChange: () => void = () => {};
   /** 视图变了（缩放、平移、换尺寸），裁剪框需要重新定位 */

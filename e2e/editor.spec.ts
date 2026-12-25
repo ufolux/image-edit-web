@@ -141,6 +141,11 @@ test('首页不提前下载编辑器', async ({ page }) => {
 test('不改动直接导出 PNG，像素不变', async ({ page }) => {
   await start(page);
   await shot(page, '2-open');
+  await page.locator('#export').click();
+  await page.locator('[data-format="jpeg"]').click();
+  await expect(page.locator('#download')).toBeEnabled();
+  await shot(page, '13-export');
+  await page.locator('#export-close').click();
   const out = await exportAs(page);
   expect([out.w, out.h]).toEqual([W, H]);
   expect(out.name).toBe('测试图-已修.png');
@@ -422,4 +427,51 @@ test('深色模式', async ({ page }) => {
   await tool(page, 'arrow');
   await drag(page, [450, 60], [700, 200]);
   await shot(page, '12-dark');
+});
+
+test('手指画图、拖动标注和双指缩放', async ({ page }) => {
+  test.skip(test.info().project.name !== 'android', '多点触摸要用 Chrome 的调试接口');
+  await start(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, id) => ({ ...p, id })) });
+  const swipe = async (from: [number, number], to: [number, number]) => {
+    const a = await at(page, ...from);
+    const b = await at(page, ...to);
+    await touch('touchStart', [a]);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 }]);
+    await touch('touchEnd', []);
+    await page.waitForTimeout(500);
+  };
+  const box = () => page.locator('#stage').boundingBox();
+  const size = await box();
+
+  await tool(page, 'redact');
+  await page.locator('[data-mode="solid"]').click();
+  await swipe([100, 60], [200, 140]);
+  nearby(await exportAs(page), 150, 100, [17, 17, 17, 255]);
+
+  // 在“移动”里先取消选中，再一次按住拖走：选项面板出现时图片不能跳
+  await tool(page, 'select');
+  await swipe([150, 100], [300, 180]);
+  expect(await box()).toEqual(size);
+  let out = await exportAs(page);
+  nearby(out, 300, 180, [17, 17, 17, 255]);
+  expect(out.px(120, 80)).toEqual(RED);
+
+  // 双指放大，不留下笔迹
+  await tool(page, 'pen');
+  const c = await at(page, 400, 250);
+  await touch('touchStart', [{ x: c.x - 30, y: c.y }]);
+  await touch('touchStart', [{ x: c.x - 30, y: c.y }, { x: c.x + 30, y: c.y }]);
+  for (let d = 30; d <= 90; d += 10) await touch('touchMove', [{ x: c.x - d, y: c.y }, { x: c.x + d, y: c.y }]);
+  await touch('touchEnd', []);
+  await settle(page);
+  const zoom = Number.parseInt((await page.locator('#zoom-out-label').textContent())!, 10);
+  expect(zoom).toBeGreaterThan(100);
+  await shot(page, '14-pinch');
+  await page.locator('#undo').click();
+  await settle(page);
+  out = await exportAs(page);
+  nearby(out, 150, 100, [17, 17, 17, 255]);
 });

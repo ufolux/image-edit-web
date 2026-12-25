@@ -86,10 +86,10 @@ button { cursor: pointer; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; font-weight: 600; }
 .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
-.swatches, #swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.swatch { width: 32px; height: 32px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 50%; background: var(--c); }
+.swatches, #swatches { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.swatch { width: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 50%; background: var(--c); }
 .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-#color { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
+#color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
 textarea, input[type="number"] { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); resize: vertical; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -99,7 +99,8 @@ textarea, input[type="number"] { width: 100%; padding: 9px 12px; border: 1px sol
 .size-row { display: flex; align-items: flex-end; gap: 8px; }
 .size-row > span { padding-bottom: 10px; color: var(--muted); }
 .size-row label { flex: 1; min-width: 0; }
-#delete { align-self: flex-start; }
+/* 提示和删除按钮共用一行，选中标注时面板高度不变 */
+.props-head { display: flex; align-items: center; min-height: 44px; }
 
 /* 裁剪框 */
 .crop-layer { position: absolute; inset: 0; overflow: hidden; z-index: 2; }
@@ -134,10 +135,16 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
 @media (max-width: 800px) {
   .editing .editor { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }
   .stage { grid-row: 1; }
-  .panel { grid-row: 2; max-height: 38dvh; padding: 12px; border: 0; border-top: 1px solid var(--line); }
-  .panel section, .panel form { gap: 10px; }
-  .tools { grid-row: 3; flex-direction: row; padding: 4px 6px max(4px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .tools button { flex: 1 0 58px; min-height: 52px; font-size: 11px; }
+  /* 高度固定：换工具、点选标注时图片都不会跳动 */
+  .panel { grid-row: 2; height: 212px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); }
+  .panel section, .panel form { gap: 8px; }
+  .panel section > .field-name { display: none; }
+  .props-head { min-height: 40px; }
+  .props-head .ghost { min-height: 40px; }
+  .swatches, #swatches { gap: 8px; }
+  .swatch { width: 32px; height: 32px; }
+  .tools { grid-row: 3; flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); gap: 0; border: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tools button { flex: 1 0 40px; min-height: 52px; padding-inline: 0; font-size: 11px; }
   .editing .top { gap: 4px; min-height: 52px; padding-block: 4px; }
   .editing .brand, .editing .lang, .editing .zoom { display: none !important; }
   #new span { display: none; }

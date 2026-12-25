@@ -2,7 +2,7 @@ import type { Pt } from './geometry';
 
 /** 箭头轮廓，沿 x 轴从 -len/2 指到 len/2。t 是线的粗细。 */
 export function arrowOutline(len: number, t: number): Pt[] {
-  const head = Math.min(len, t * 4);
+  const head = Math.min(len, t * 4.5);
   const x0 = -len / 2;
   const x1 = len / 2;
   const neck = x1 - head;
@@ -17,7 +17,7 @@ export function arrowOutline(len: number, t: number): Pt[] {
     { x: x0, y: t * 0.3 },
   ];
 }
-export const arrowHeight = (t: number): number => (t * 4 * 2) / 1.7;
+export const arrowHeight = (t: number): number => (t * 4.5 * 2) / 1.7;
 
 const n = (v: number) => Math.round(v * 100) / 100;
 
