@@ -1,0 +1,32 @@
+{
+  "name": "image-edit-web",
+  "version": "0.1.0",
+  "description": "纯前端的轻量图片快修工具，图片不离开浏览器",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@jsquash/webp": "^1.5.0",
+    "fabric": "^7.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "fabric": {
+      "jsdom": "^31.3.0"
+    }
+  }
+}
