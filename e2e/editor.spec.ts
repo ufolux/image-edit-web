@@ -316,6 +316,19 @@ test('马赛克、模糊和纯色都让原文消失', async ({ page }) => {
   expect((await exportAs(page)).colors(...area)).toBe(1);
 });
 
+test('打码在标注下面，不会盖掉箭头', async ({ page }) => {
+  await start(page);
+  await tool(page, 'arrow');
+  await page.locator('[data-color="#ffffff"]').click();
+  await drag(page, [80, 125], [340, 125]);
+  await tool(page, 'redact');
+  await page.locator('[data-mode="solid"]').click();
+  await drag(page, [40, 40], [380, 220]);
+  const out = await exportAs(page);
+  nearby(out, 220, 125, [255, 255, 255, 255]);
+  nearby(out, 220, 180, [17, 17, 17, 255]);
+});
+
 test('放文字，改内容', async ({ page, isMobile }) => {
   await start(page);
   await tool(page, 'text');

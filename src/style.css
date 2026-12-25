@@ -95,6 +95,7 @@ textarea, input[type="number"] { width: 100%; padding: 9px 12px; border: 1px sol
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .spread { justify-content: space-between; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.panel .actions .primary, .panel .actions .ghost { padding-inline: 13px; }
 .actions output { margin-right: auto; }
 .size-row { display: flex; align-items: flex-end; gap: 8px; }
 .size-row > span { padding-bottom: 10px; color: var(--muted); }

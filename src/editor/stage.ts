@@ -478,7 +478,9 @@ export class Stage {
       if (Math.hypot(p.x - d.from.x, p.y - d.from.y) < slop) return;
       d.obj = this.newShape();
       d.obj.evented = false;
-      this.canvas.add(d.obj);
+      // 打码遮的是图片，放在标注下面，不会把箭头和文字盖掉
+      if (d.obj instanceof Redact) this.canvas.insertAt(this.canvas.getObjects().filter((o) => o instanceof Redact).length, d.obj);
+      else this.canvas.add(d.obj);
     }
     if (d.obj instanceof Arrow) {
       d.obj.setEnds(d.from, p);
