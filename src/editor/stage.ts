@@ -218,7 +218,8 @@ export class Stage {
   /** 按原尺寸重画一遍：几何 → 调色 → 打码和标注。 */
   renderFull(): HTMLCanvasElement {
     this.finishText();
-    this.canvas.discardActiveObject();
+    // 多选时对象坐标是相对选区的，要先换算回来；单选不用取消，导出后可以接着改
+    if (this.canvas.getActiveObjects().length > 1) this.canvas.discardActiveObject();
     const out = this.renderGeo(this.geo, 1, true);
     const ctx = ctx2d(out, true);
     const m = colorMatrix(this.adjust);

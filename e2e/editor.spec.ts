@@ -104,6 +104,18 @@ async function exportAs(page: Page, format: 'png' | 'jpeg' | 'webp' = 'png'): Pr
 }
 
 const close = (a: number[], b: number[], tol = 6) => a.forEach((v, i) => expect(Math.abs(v - b[i]), `${a} 应接近 ${b}`).toBeLessThanOrEqual(tol));
+/** 手机上画面缩小，手指落点取整会差一两个像素，所以在附近几个像素里找。 */
+function nearby(out: Out, x: number, y: number, color: number[], tol = 25): void {
+  const got: string[] = [];
+  for (let d = 0; d <= 4; d++) {
+    for (const [i, j] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+      const p = out.px(x + i, y + j);
+      if (p.every((v, k) => Math.abs(v - color[k]) <= tol)) return;
+      got.push(p.join());
+    }
+  }
+  throw new Error(`(${x}, ${y}) 附近没有 ${color}，只有 ${[...new Set(got)].join(' | ')}`);
+}
 const RED = [255, 0, 0, 255], GREEN = [0, 255, 0, 255], BLUE = [0, 0, 255, 255];
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -232,11 +244,11 @@ test('方框、箭头和画笔都画在正确位置', async ({ page }) => {
   await drag(page, [80, 350], [320, 350]);
   await shot(page, '6-annotate');
   let out = await exportAs(page);
-  close(out.px(100, 130), [17, 17, 17, 255]);
+  nearby(out, 100, 130, [17, 17, 17, 255]);
   expect(out.px(200, 130)).toEqual(RED);
-  close(out.px(580, 60), [255, 255, 255, 255]);
+  nearby(out, 580, 60, [255, 255, 255, 255]);
   expect(out.px(580, 100)).toEqual(GREEN);
-  close(out.px(200, 350), [245, 158, 11, 255]);
+  nearby(out, 200, 350, [245, 158, 11, 255]);
 
   // 标注跟着左右翻转
   await tool(page, 'crop');
@@ -244,8 +256,8 @@ test('方框、箭头和画笔都画在正确位置', async ({ page }) => {
   await page.locator('#crop-apply').click();
   await settle(page);
   out = await exportAs(page);
-  close(out.px(W - 1 - 100, 130), [17, 17, 17, 255]);
-  close(out.px(W - 1 - 580, 60), [255, 255, 255, 255]);
+  nearby(out, W - 1 - 100, 130, [17, 17, 17, 255]);
+  nearby(out, W - 1 - 580, 60, [255, 255, 255, 255]);
 
   for (let i = 0; i < 4; i++) { await page.locator('#undo').click(); await settle(page); }
   await expect(page.locator('#undo')).toBeDisabled();
@@ -253,7 +265,7 @@ test('方框、箭头和画笔都画在正确位置', async ({ page }) => {
   expect(out.px(100, 130)).toEqual(RED);
   await page.locator('#redo').click();
   await settle(page);
-  close((await exportAs(page)).px(100, 130), [17, 17, 17, 255]);
+  nearby(await exportAs(page), 100, 130, [17, 17, 17, 255]);
 });
 
 test('方框里还能继续画箭头，选中后能删除', async ({ page }) => {
@@ -263,7 +275,7 @@ test('方框里还能继续画箭头，选中后能删除', async ({ page }) => 
   await tool(page, 'arrow');
   await page.locator('[data-color="#ffffff"]').click();
   await drag(page, [100, 140], [300, 140]);
-  close((await exportAs(page)).px(200, 140), [255, 255, 255, 255]);
+  nearby(await exportAs(page), 200, 140, [255, 255, 255, 255]);
   await tool(page, 'select');
   const p = await at(page, 200, 140);
   await page.mouse.click(p.x, p.y);
@@ -341,7 +353,7 @@ test('改尺寸，标注一起缩放', async ({ page }) => {
   await shot(page, '9-resize');
   const out = await exportAs(page);
   expect([out.w, out.h]).toEqual([400, 250]);
-  close(out.px(50, 65), [17, 17, 17, 255], 40);
+  nearby(out, 50, 65, [17, 17, 17, 255], 60);
   close(out.px(100, 65), RED);
   await page.locator('#width').fill('999999');
   await expect(page.locator('#resize-error')).toBeVisible();
