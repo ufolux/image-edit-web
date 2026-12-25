@@ -16,13 +16,13 @@ export const en: Record<Key, string> = {
 
   'tool.select': 'Move',
   'tool.crop': 'Crop',
-  'tool.adjust': 'Colors',
+  'tool.adjust': 'Color',
   'tool.text': 'Text',
   'tool.arrow': 'Arrow',
   'tool.rect': 'Box',
   'tool.pen': 'Pen',
   'tool.redact': 'Redact',
-  'tool.resize': 'Resize',
+  'tool.resize': 'Size',
   'tools.label': 'Tools',
   'panel.label': 'Tool options',
 

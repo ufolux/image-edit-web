@@ -136,10 +136,11 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .editing .editor { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }
   .stage { grid-row: 1; }
   /* 高度固定：换工具、点选标注时图片都不会跳动 */
-  .panel { grid-row: 2; height: 212px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); }
+  .panel { grid-row: 2; height: 220px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); }
   .panel section, .panel form { gap: 8px; }
   .panel section > .field-name { display: none; }
   .props-head { min-height: 40px; }
+  .size-row .field-name { margin-bottom: 0; }
   .props-head .ghost { min-height: 40px; }
   .swatches, #swatches { gap: 8px; }
   .swatch { width: 32px; height: 32px; }

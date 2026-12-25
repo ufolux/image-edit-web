@@ -297,6 +297,8 @@ export class Stage {
     base.objects.forEach(({ obj, pos }) => { obj.set(pos); transformObject(obj, op); });
     this.rebuild(DRAG_PIXELS);
     this.fit();
+    // 立刻画，不等下一帧，不然裁剪框会比图片快一拍
+    this.canvas.renderAll();
   }
   previewBase(): PreviewBase {
     this.finishText();
@@ -316,6 +318,7 @@ export class Stage {
   setAdjust(patch: Partial<Adjust>): void {
     this.adjust = { ...this.adjust, ...patch };
     this.recolor();
+    this.canvas.renderAll();
   }
 
   // ---------- 工具和属性 ----------

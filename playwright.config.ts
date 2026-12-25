@@ -12,7 +12,15 @@ export default defineConfig({
   projects: [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1280, height: 800 },
+        // 测试用的 Firefox 会把 WebP 当成“可在浏览器里查看”的类型而弹窗询问，不触发下载事件
+        launchOptions: { firefoxUserPrefs: { 'browser.download.viewableInternally.enabledTypes': '' } },
+      },
+    },
     { name: 'iphone', use: { ...devices['iPhone 14'] } },
     { name: 'android', use: { ...devices['Pixel 7'] } },
   ],

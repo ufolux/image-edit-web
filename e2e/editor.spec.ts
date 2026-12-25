@@ -199,13 +199,16 @@ test('旋转、翻转和拉直', async ({ page }) => {
   await page.locator('#flip-x').click();
   await settle(page);
   await page.locator('#angle').fill('10');
-  await settle(page);
+  await page.waitForTimeout(400);
   await shot(page, '4-straighten');
   await page.locator('#crop-apply').click();
   await settle(page);
   out = await exportAs(page);
   expect(out.w).toBeLessThan(H);
   close(out.px(3, 3), RED);
+  // 上边红蓝分界原本在正中，转 10° 后移到约 64% 处
+  close(out.px(Math.round(out.w * 0.57), 6), RED);
+  close(out.px(Math.round(out.w * 0.75), 6), BLUE);
   // 四角都不透明，说明没有露出空白
   for (const [x, y] of [[0, 0], [out.w - 1, 0], [0, out.h - 1], [out.w - 1, out.h - 1]]) expect(out.px(x, y)[3]).toBeGreaterThan(250);
 });
