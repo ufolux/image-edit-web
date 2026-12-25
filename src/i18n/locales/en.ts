@@ -1,13 +1,17 @@
-import type { Key } from './zh';
+import type { Messages } from '..';
 
-export const en: Record<Key, string> = {
+export default {
   'app.name': 'Quick Image Fix',
   'app.title': 'Quick Image Fix · Crop, annotate and redact without uploading',
   'app.desc': 'Crop, adjust, annotate and redact images in your browser. Nothing is uploaded.',
+
   privacy: 'Images stay in your browser and are never uploaded',
+
   'lang.label': 'Language',
-  'drop.title': 'Drop an image here, or click to choose',
-  'drop.hint': 'JPG, PNG or WebP. You can also paste a screenshot',
+
+  'drop.title': 'Drop images here, or click to choose',
+  'drop.hint': 'JPG, PNG, WebP or HEIC. Paste a screenshot, or pick several to edit them together',
+
   'landing.title': 'Fix one image and send it',
   'landing.crop': 'Crop and straighten',
   'landing.adjust': 'Colors and filters',
@@ -23,13 +27,16 @@ export const en: Record<Key, string> = {
   'tool.pen': 'Pen',
   'tool.redact': 'Redact',
   'tool.resize': 'Size',
+
   'tools.label': 'Tools',
+
   'panel.label': 'Tool options',
 
   'top.undo': 'Undo',
   'top.redo': 'Redo',
   'top.new': 'New image',
   'top.export': 'Export',
+
   'zoom.in': 'Zoom in',
   'zoom.out': 'Zoom out',
   'zoom.fit': 'Fit to window',
@@ -73,6 +80,7 @@ export const en: Record<Key, string> = {
   'prop.text': 'Text',
   'prop.outline': 'Outline, readable on any background',
   'prop.delete': 'Delete',
+
   'text.placeholder': 'Text',
 
   'redact.mode': 'Style',
@@ -100,12 +108,64 @@ export const en: Record<Key, string> = {
   'export.done': 'Download started',
 
   'msg.loading': 'Opening image…',
-  'msg.loadfail': 'The editor did not load. Check your connection and try again',
+  'msg.loadfail': 'Loading failed. Check your connection and try again',
   'msg.notimage': 'This is not an image file',
-  'msg.heic': 'This browser cannot open HEIC photos. Convert it to JPG first, or open this page in Safari',
+  'msg.heic': 'This HEIC photo cannot be opened. Check your connection and try again, or convert it to JPG first',
   'msg.decode': 'This image cannot be opened. It may be damaged or in an unsupported format',
   'msg.scaled': 'The image was too large, so it was reduced to {w}×{h}',
-  'msg.discard': 'Opening another image discards your changes. Continue?',
+  'msg.discard': 'Your changes will be lost. Continue?',
   'msg.exportfail': 'Export failed. Try another format or a smaller size',
+
   footer: 'Everything runs on your device',
-};
+
+  'landing.multi': 'Batch edit or stitch images',
+
+  'top.home': 'Home',
+
+  'draft.title': 'Your unfinished image',
+  'draft.note': 'Kept only on this device. Deleted after export, or after 3 days',
+  'draft.open': 'Continue',
+  'draft.delete': 'Delete draft',
+  'draft.lost': 'This draft could not be opened, so it was deleted',
+
+  'multi.batch': 'Batch edit',
+  'multi.stitch': 'Stitch',
+  'multi.add': 'Add images',
+  'multi.clear': 'Clear all',
+  'multi.count': 'Images: {n}',
+  'multi.empty': 'Drop several images here, or choose Add images',
+  'multi.up': 'Move earlier',
+  'multi.down': 'Move later',
+  'multi.remove': 'Remove',
+  'multi.run': 'Start',
+  'multi.running': 'Processing {i} / {n}',
+  'multi.done': 'Done: {n}, total {size}',
+  'multi.failed': 'Could not process: {n}',
+  'multi.zipname': 'images',
+
+  'batch.size': 'Size',
+  'batch.keep': 'Keep original size',
+  'batch.long': 'Limit longest side',
+  'batch.percent': 'Scale by percent',
+  'batch.same': 'Same as original',
+
+  'mark.text': 'Text watermark',
+  'mark.hint': 'Leave empty for none',
+  'mark.pos': 'Position',
+  'mark.br': 'Bottom right',
+  'mark.bl': 'Bottom left',
+  'mark.tr': 'Top right',
+  'mark.tl': 'Top left',
+  'mark.c': 'Center',
+  'mark.tile': 'Repeat across image',
+  'mark.opacity': 'Opacity',
+
+  'stitch.dir': 'Direction',
+  'stitch.v': 'Top to bottom',
+  'stitch.h': 'Left to right',
+  'stitch.gap': 'Gap',
+  'stitch.color': 'Gap color',
+  'stitch.run': 'Stitch and edit',
+  'stitch.need': 'Add at least two images',
+  'stitch.name': 'stitched',
+} satisfies Messages;

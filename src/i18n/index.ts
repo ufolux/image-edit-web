@@ -1,37 +1,50 @@
-import { en } from './en';
-import { zh, type Key } from './zh';
+/** 界面多语言。每种语言是单独的 chunk，只下载当前这一种。 */
+import type zh from './locales/zh-CN';
 
-/** 新增语言：加一个和 zh.ts 同样键的文件，再在这里登记一行。 */
-export const LANGS = {
-  'zh-CN': { name: '简体中文', dict: zh as Record<Key, string> },
-  en: { name: 'English', dict: en },
-} as const;
-export type Lang = keyof typeof LANGS;
-export type { Key };
+export type Key = keyof typeof zh;
+export type Messages = Record<Key, string>;
+
+export const LOCALES: readonly { code: string; name: string; rtl?: boolean }[] = [
+  { code: 'en', name: 'English' },
+  { code: 'zh-CN', name: '简体中文' },
+  { code: 'zh-TW', name: '繁體中文' },
+  { code: 'es', name: 'Español' },
+  { code: 'fr', name: 'Français' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'pt-BR', name: 'Português (Brasil)' },
+  { code: 'ru', name: 'Русский' },
+  { code: 'ja', name: '日本語' },
+  { code: 'ko', name: '한국어' },
+  { code: 'ar', name: 'العربية', rtl: true },
+  { code: 'hi', name: 'हिन्दी' },
+];
 
 const STORE = 'image-edit-web:lang';
+const loaders = import.meta.glob<{ default: Messages }>('./locales/*.ts');
+const listeners = new Set<() => void>();
+let lang = 'zh-CN';
+let dict = {} as Messages;
 
-export function pickLang(saved: string | null, prefs: readonly string[]): Lang {
-  if (saved && saved in LANGS) return saved as Lang;
-  for (const p of prefs) {
-    const tag = p.toLowerCase();
-    if (tag.startsWith('zh')) return 'zh-CN';
-    if (tag.startsWith('en')) return 'en';
+/** 把浏览器给的语言标签对应到支持的语言。 */
+export function matchLocale(tags: readonly string[]): string {
+  for (const raw of tags) {
+    const tag = raw.toLowerCase();
+    if (tag.startsWith('zh')) return /hant|tw|hk|mo/.test(tag) ? 'zh-TW' : 'zh-CN';
+    if (tag.startsWith('pt')) return 'pt-BR';
+    const hit = LOCALES.find((l) => l.code === tag.split('-')[0]);
+    if (hit) return hit.code;
   }
   return 'en';
 }
 
-let lang: Lang = 'zh-CN';
-const listeners = new Set<() => void>();
-
-export const getLang = (): Lang => lang;
+export const getLang = (): string => lang;
 export const onLang = (fn: () => void): void => void listeners.add(fn);
 
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
-  return LANGS[lang].dict[key].replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
+  return (dict[key] ?? key).replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
 }
 
-/** data-i18n 换文字，data-i18n-label 换图标按钮的提示和读屏名称。 */
+/** data-i18n 换文字，data-i18n-label 换图标按钮的提示和读屏名称，data-i18n-hint 换输入框提示。 */
 export function translate(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n as Key)));
   root.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((el) => {
@@ -39,25 +52,30 @@ export function translate(root: ParentNode): void {
     el.setAttribute('aria-label', s);
     if (el.tagName === 'BUTTON') el.title = s;
   });
+  root.querySelectorAll<HTMLInputElement>('[data-i18n-hint]').forEach((el) => (el.placeholder = t(el.dataset.i18nHint as Key)));
 }
 
-function show(): void {
-  document.documentElement.lang = lang;
+export async function setLang(code: string, save = true): Promise<void> {
+  const next = LOCALES.find((l) => l.code === code) ?? LOCALES[0];
+  dict = (await loaders[`./locales/${next.code}.ts`]()).default;
+  lang = next.code;
+  if (save) {
+    try { localStorage.setItem(STORE, lang); } catch { /* 隐私模式下存不了，不影响使用 */ }
+  }
+  const root = document.documentElement;
+  root.lang = lang;
+  root.dir = next.rtl ? 'rtl' : 'ltr';
   document.title = t('app.title');
   document.querySelector('meta[name="description"]')?.setAttribute('content', t('app.desc'));
   translate(document);
+  root.classList.remove('wait');
   listeners.forEach((fn) => fn());
 }
 
-export function setLang(next: Lang): void {
-  lang = next;
-  try { localStorage.setItem(STORE, next); } catch { /* 隐私模式下存不了，不影响使用 */ }
-  show();
-}
-
-export function initLang(): void {
+/** 选语言的顺序：地址栏 ?lang=、上次选的、浏览器语言、英文。 */
+export async function initLang(): Promise<void> {
   let saved: string | null = null;
   try { saved = localStorage.getItem(STORE); } catch { /* 同上 */ }
-  lang = pickLang(saved, navigator.languages ?? [navigator.language]);
-  show();
+  const url = new URLSearchParams(location.search).get('lang');
+  await setLang(matchLocale([url, saved, ...(navigator.languages ?? [navigator.language])].filter((s): s is string => !!s)), false);
 }

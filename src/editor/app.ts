@@ -1,14 +1,15 @@
 import { NO_ADJUST, PRESETS, type Adjust, type Preset } from '../core/adjust';
 import { formatBytes, formatFor, outputName, type Format } from '../core/format';
 import { crop, flip, resize, rotate90, straighten } from '../core/geometry';
-import { $, toast } from '../dom';
+import { $, all, press, toast } from '../dom';
 import { onLang, t, translate, type Key } from '../i18n';
 import { freeCanvas } from '../io/canvas';
+import { clearDraft, saveSource, saveState, type DraftSource, type DraftState } from '../io/draft';
 import { canShare, download, encode, share } from '../io/export';
 import { MAX_PIXELS, MAX_SIDE } from '../io/limits';
-import { UserError, loadImage } from '../io/load';
+import { UserError, loadImage, type Source } from '../io/load';
 import { CropBox } from './crop';
-import { Stage, kindOf, type Kind, type PreviewBase, type Props, type Tool } from './stage';
+import { Stage, kindOf, type Kind, type PreviewBase, type Props, type Snapshot, type Tool } from './stage';
 
 const host = $('stage');
 const stage = new Stage(host, $<HTMLCanvasElement>('canvas'));
@@ -16,26 +17,112 @@ const cropBox = new CropBox(host, stage);
 translate(host);
 
 const num = (id: string) => $<HTMLInputElement>(id);
-const all = <T extends HTMLElement>(sel: string) => [...document.querySelectorAll<T>(sel)];
 
 // ---------- 打开 ----------
 
-export async function open(file: File): Promise<void> {
-  if (stage.dirty && !confirm(t('msg.discard'))) return;
+/** 换图或离开前确认。改动已经导出过就不问。 */
+export const mayLeave = (): boolean => !stage.dirty || exported || left || confirm(t('msg.discard'));
+
+export async function open(file: File): Promise<boolean> {
+  if (!mayLeave()) return false;
   try {
-    const src = await loadImage(file);
-    leaveCrop(false);
-    document.body.classList.add('editing');
-    stage.open(src);
-    stage.setTool('select');
-    if (src.scaled) toast(t('msg.scaled', { w: src.w, h: src.h }));
+    return begin(await loadImage(file));
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
     toast(t(e instanceof UserError ? e.key : 'msg.decode'), true);
+    return false;
+  }
+}
+export async function openSource(src: Source): Promise<boolean> {
+  return mayLeave() && begin(src);
+}
+
+function begin(src: Source): boolean {
+  leaveCrop(false);
+  // 旧草稿等新图真的改动了再覆盖
+  sourceSaved = left = false;
+  clearTimeout(draftTimer);
+  document.body.classList.add('editing');
+  stage.open(src);
+  stage.setTool('select');
+  if (src.scaled) toast(t('msg.scaled', { w: src.w, h: src.h }));
+  return true;
+}
+
+// ---------- 草稿 ----------
+
+let exported = false;
+/** 已回首页，改动在草稿里，或已确认不要 */
+let left = false;
+let sourceSaved = false;
+let draftSaved = false;
+let draftTimer = 0;
+
+stage.onStep = () => {
+  draftSaved = false;
+  exported = false;
+  clearTimeout(draftTimer);
+  draftTimer = window.setTimeout(() => void saveDraft(), 700);
+};
+
+async function saveDraft(): Promise<void> {
+  clearTimeout(draftTimer);
+  const src = stage.source;
+  if (!src || exported || left) return;
+  if (!stage.dirty) {
+    // 全部撤销了，没有东西可存；但别人的旧草稿不动
+    if (sourceSaved) { sourceSaved = false; await clearDraft(); }
+    return;
+  }
+  const state: DraftState = { at: Date.now(), thumb: stage.thumb(240), snapshot: stage.state };
+  if (!sourceSaved) {
+    const blob = src.file ?? (await new Promise<Blob | null>((ok) => src.canvas.toBlob(ok, 'image/png')));
+    if (!blob || src !== stage.source) return;
+    await clearDraft();
+    const saved = await saveSource({ bytes: await blob.arrayBuffer(), name: src.name, type: blob.type, w: src.w, h: src.h });
+    if (!saved || src !== stage.source) return;
+    sourceSaved = true;
+  }
+  draftSaved = !!(await saveState(state));
+  // 存到一半时已经导出了，就不留草稿
+  if (exported && src === stage.source) { sourceSaved = false; await clearDraft(); }
+}
+
+export async function openDraft(d: DraftSource, state: DraftState): Promise<boolean> {
+  try {
+    const src = await loadImage(new File([d.bytes], d.name, { type: d.type }));
+    if (src.w !== d.w || src.h !== d.h) return false;
+    begin(src);
+    sourceSaved = draftSaved = true;
+    await stage.openWith(src, state.snapshot as Snapshot);
+    exported = false;
+    return true;
+  } catch (e) {
+    console.error(e);
+    return false;
   }
 }
 
-addEventListener('beforeunload', (e) => { if (stage.dirty && !exported) e.preventDefault(); });
+/** 回首页。草稿存好了就直接走，存不了才问。 */
+export async function leave(): Promise<boolean> {
+  setTool('select');
+  if (stage.dirty && !exported) {
+    await saveDraft();
+    if (!draftSaved && !confirm(t('msg.discard'))) return false;
+  }
+  left = true;
+  return true;
+}
+
+function markExported(): void {
+  exported = true;
+  clearTimeout(draftTimer);
+  // 别的图片留下的旧草稿不动
+  if (sourceSaved) void clearDraft();
+  sourceSaved = false;
+}
+
+addEventListener('beforeunload', (e) => { if (document.body.classList.contains('editing') && stage.dirty && !exported && !left && !draftSaved) e.preventDefault(); });
 
 // ---------- 工具切换 ----------
 
@@ -309,7 +396,7 @@ $('zoom-out').addEventListener('click', () => stage.zoomBy(0.8));
 $('zoom-out-label').addEventListener('click', () => stage.fit());
 
 addEventListener('keydown', (e) => {
-  if (!stage.source || dialog.open) return;
+  if (!stage.source || dialog.open || !document.body.classList.contains('editing')) return;
   const el = document.activeElement;
   // Fabric 编辑文字时焦点在一个隐藏的 textarea 上
   const typing = el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === 'number');
@@ -331,7 +418,6 @@ const quality = num('quality');
 let format: Format = 'png';
 let full: HTMLCanvasElement | null = null;
 let result: { blob: Blob; name: string } | null = null;
-let exported = false;
 let job = 0;
 
 async function openExport(): Promise<void> {
@@ -392,7 +478,7 @@ $('export').addEventListener('click', () => void openExport());
 $('download').addEventListener('click', () => {
   if (!result) return;
   download(result.blob, result.name);
-  exported = true;
+  markExported();
   dialog.close();
   toast(t('export.done'));
 });
@@ -400,7 +486,7 @@ $('share').addEventListener('click', async () => {
   if (!result) return;
   try {
     await share(result.blob, result.name);
-    exported = true;
+    markExported();
     dialog.close();
   } catch (e) {
     if ((e as Error).name !== 'AbortError') { console.error(e); toast(t('msg.exportfail'), true); }
@@ -411,13 +497,9 @@ dialog.addEventListener('close', () => { job++; clearTimeout(wait); freeCanvas(f
 
 // ---------- 刷新界面 ----------
 
-function press(sel: string, on: (b: HTMLButtonElement) => boolean): void {
-  all<HTMLButtonElement>(sel).forEach((b) => b.setAttribute('aria-pressed', String(on(b))));
-}
 const PANEL: Record<Tool, string> = {
   select: 'props', text: 'props', arrow: 'props', rect: 'props', pen: 'props', redact: 'props', crop: 'crop', adjust: 'adjust', resize: 'resize',
 };
-let seen = '';
 function sync(): void {
   press('[data-tool]', (b) => b.dataset.tool === stage.tool);
   all('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== PANEL[stage.tool]));
@@ -425,9 +507,6 @@ function sync(): void {
   $<HTMLButtonElement>('redo').disabled = !stage.canRedo;
   syncAdjust();
   syncProps();
-  // 导出后又改了，离开页面时再提醒
-  const now = `${stage.canUndo}${stage.canRedo}${JSON.stringify(stage.geo)}${JSON.stringify(stage.adjust)}${stage.canvas.getObjects().length}`;
-  if (now !== seen) { seen = now; exported = false; }
 }
 stage.onChange = sync;
 onLang(() => { sync(); syncCrop(); checkSize(); });

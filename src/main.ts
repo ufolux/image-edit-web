@@ -1,43 +1,92 @@
 import './style.css';
 import { $, toast } from './dom';
-import { LANGS, getLang, initLang, setLang, t, type Lang } from './i18n';
-
-initLang();
+import { LOCALES, getLang, initLang, onLang, setLang, t } from './i18n';
+import { clearDraft, readSource, readState } from './io/draft';
 
 const langSelect = $<HTMLSelectElement>('lang');
-for (const [code, { name }] of Object.entries(LANGS)) langSelect.append(new Option(name, code));
+for (const { code, name } of LOCALES) langSelect.append(new Option(name, code));
+await initLang().catch((e) => console.error(e));
 langSelect.value = getLang();
-langSelect.addEventListener('change', () => setLang(langSelect.value as Lang));
+langSelect.addEventListener('change', () => {
+  setLang(langSelect.value).catch((e) => {
+    console.error(e);
+    langSelect.value = getLang();
+    toast(t('msg.loadfail'), true);
+  });
+});
 
-/** 编辑器（含画布库）在选了图片之后才下载，首页保持很小。 */
-let app: Promise<typeof import('./editor/app')> | undefined;
-const loadApp = () => (app ??= import('./editor/app').catch((e) => { app = undefined; throw e; }));
+// ---------- 三个页面：首页、编辑器、多图 ----------
 
-let opening = false;
-async function openFile(file: File | undefined): Promise<void> {
-  if (!file || opening) return;
-  opening = true;
+type View = 'home' | 'editing' | 'multi';
+let view: View = 'home';
+function show(next: View): void {
+  view = next;
+  document.body.classList.toggle('editing', next === 'editing');
+  document.body.classList.toggle('multi', next === 'multi');
+  if (next === 'home') void showDraft();
+}
+
+/** 编辑器（含画布库）和多图处理都在用到时才下载，首页保持很小。 */
+let editor: Promise<typeof import('./editor/app')> | undefined;
+const loadEditor = () => (editor ??= import('./editor/app').catch((e) => { editor = undefined; throw e; }));
+let multi: Promise<typeof import('./multi/app')> | undefined;
+const loadMulti = () => (multi ??= import('./multi/app').then((m) => {
+  m.setOnEdit(async (src) => {
+    const app = await loadEditor();
+    if (await app.openSource(src)) show('editing');
+  });
+  return m;
+}).catch((e) => { multi = undefined; throw e; }));
+
+let busy = false;
+async function task(work: () => Promise<void>): Promise<void> {
+  if (busy) return;
+  busy = true;
   document.body.classList.add('loading');
   try {
-    const { open } = await loadApp().catch((e) => {
-      console.error(e);
-      toast(t('msg.loadfail'), true);
-      return { open: null };
-    });
-    await open?.(file);
+    await work();
+  } catch (e) {
+    console.error(e);
+    toast(t('msg.loadfail'), true);
   } finally {
-    opening = false;
+    busy = false;
     document.body.classList.remove('loading');
   }
 }
 
+/** 一张进编辑器，多张进多图页。 */
+function pick(input: Iterable<File> | null | undefined): void {
+  const files = [...(input ?? [])];
+  if (!files.length) return;
+  const images = files.filter((f) => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name));
+  if (view === 'multi') {
+    if (images.length) void loadMulti().then((m) => m.add(images)); else toast(t('msg.notimage'), true);
+    return;
+  }
+  void task(async () => {
+    if (images.length > 1) {
+      if (view === 'editing' && !(await loadEditor()).mayLeave()) return;
+      const m = await loadMulti();
+      m.clear();
+      show('multi');
+      void m.add(images);
+    } else if (await (await loadEditor()).open(images[0] ?? files[0])) {
+      show('editing');
+    }
+  });
+}
+
 const input = $<HTMLInputElement>('file');
-const pick = (files: Iterable<File> | null | undefined) => {
-  const list = [...(files ?? [])];
-  void openFile(list.find((f) => f.type.startsWith('image/')) ?? list[0]);
-};
 input.addEventListener('change', () => { pick(input.files); input.value = ''; });
-$('new').addEventListener('click', () => input.click());
+for (const id of ['drop', 'new', 'multi-add']) $(id).addEventListener('click', () => input.click());
+$('open-multi').addEventListener('click', () => void task(async () => { await loadMulti(); show('multi'); }));
+$('home').addEventListener('click', () => {
+  if (view === 'home') return;
+  void (async () => {
+    if (view === 'editing' && !(await (await loadEditor()).leave())) return;
+    show('home');
+  })();
+});
 
 // 整个页面都能接住拖入和粘贴的图片
 addEventListener('dragover', (e) => {
@@ -56,4 +105,27 @@ addEventListener('paste', (e) => {
 });
 
 // 鼠标移到上传区时提前下载，点开就能用
-$('drop').addEventListener('pointerenter', () => void loadApp().catch(() => {}), { once: true });
+$('drop').addEventListener('pointerenter', () => void loadEditor().catch(() => {}), { once: true });
+
+// ---------- 草稿 ----------
+
+async function showDraft(): Promise<void> {
+  const state = await readState();
+  $('draft').hidden = !state;
+  if (!state) return;
+  $<HTMLImageElement>('draft-thumb').src = state.thumb;
+  $('draft-time').textContent = new Date(state.at).toLocaleString(getLang(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+$('draft-open').addEventListener('click', () => void task(async () => {
+  const [state, source] = [await readState(), await readSource()];
+  const ok = !!state && !!source && (await (await loadEditor()).openDraft(source, state));
+  if (ok) show('editing');
+  else {
+    await clearDraft();
+    await showDraft();
+    toast(t('draft.lost'), true);
+  }
+}));
+$('draft-delete').addEventListener('click', () => void clearDraft().then(showDraft));
+onLang(() => void showDraft());
+void showDraft();

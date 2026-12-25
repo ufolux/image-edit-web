@@ -6,14 +6,16 @@
     <meta name="description" content="在浏览器里裁剪、调色、标注和打码，图片不会上传到任何服务器。" />
     <meta name="theme-color" content="#0f766e" />
     <title>图片快修 · 裁剪、标注、打码，图片不上传</title>
+    <!-- 文字换成对应语言后再显示，避免先闪一下中文。脚本没跑起来时 3 秒后照常显示 -->
+    <script>document.documentElement.classList.add('wait'); setTimeout(() => document.documentElement.classList.remove('wait'), 3000);</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <svg width="0" height="0" class="sprite" aria-hidden="true"><symbol id="i-select" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol><symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></symbol><symbol id="i-adjust" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></symbol><symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.500a2 2 0 0 1 3 3L8 19z"/><path d="m14.500 6.500 3 3"/></symbol><symbol id="i-redact" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16" /><path d="M4.500 4.500h7v7h-7zM12.500 12.500h7v7h-7z" fill="currentColor" stroke="none"/></symbol><symbol id="i-resize" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5"/><path d="M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="m21 16-5-5L6 20"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="M4 5v5h5"/><path d="M4.500 10A8 8 0 1 1 4 14"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M20 5v5h-5"/><path d="M19.500 10A8 8 0 1 0 20 14"/></symbol><symbol id="i-flipx" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2.500 2.500"/><path d="M9 7 3 17h6zM15 7l6 10h-6z"/></symbol><symbol id="i-flipy" viewBox="0 0 24 24"><path d="M3 12h18" stroke-dasharray="2.500 2.500"/><path d="M7 9 17 3v6zM7 15l10 6v-6z"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol></svg>
-    <input type="file" id="file" accept="image/*,.heic,.heif" tabindex="-1" aria-hidden="true" />
+    <svg width="0" height="0" class="sprite" aria-hidden="true"><symbol id="i-select" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol><symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></symbol><symbol id="i-adjust" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></symbol><symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.500a2 2 0 0 1 3 3L8 19z"/><path d="m14.500 6.500 3 3"/></symbol><symbol id="i-redact" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16" /><path d="M4.500 4.500h7v7h-7zM12.500 12.500h7v7h-7z" fill="currentColor" stroke="none"/></symbol><symbol id="i-resize" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5"/><path d="M21 10H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="m21 16-5-5L6 20"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="M4 5v5h5"/><path d="M4.500 10A8 8 0 1 1 4 14"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M20 5v5h-5"/><path d="M19.500 10A8 8 0 1 0 20 14"/></symbol><symbol id="i-flipx" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2.500 2.500"/><path d="M9 7 3 17h6zM15 7l6 10h-6z"/></symbol><symbol id="i-flipy" viewBox="0 0 24 24"><path d="M3 12h18" stroke-dasharray="2.500 2.500"/><path d="M7 9 17 3v6zM7 15l10 6v-6z"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol><symbol id="i-stack" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol></svg>
+    <input type="file" id="file" multiple accept="image/*,.heic,.heif" tabindex="-1" aria-hidden="true" />
 
     <header class="top">
-      <div class="brand"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="app.name">图片快修</span></div>
+      <button type="button" class="brand" id="home" data-i18n-label="top.home"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="app.name">图片快修</span></button>
       <div class="edit-only group">
         <button type="button" class="icon" id="undo" data-i18n-label="top.undo"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
         <button type="button" class="icon" id="redo" data-i18n-label="top.redo"><svg class="ico" aria-hidden="true"><use href="#i-redo"/></svg></button>
@@ -31,10 +33,21 @@
 
     <main class="landing">
       <h1 data-i18n="landing.title">改一张图，马上发出去</h1>
-      <label class="drop" id="drop" for="file" tabindex="0" role="button">
-        <strong data-i18n="drop.title">拖入一张图片，或点击选择</strong>
-        <span data-i18n="drop.hint">支持 JPG、PNG、WebP。截图可以直接粘贴</span>
-      </label>
+      <section class="draft" id="draft" aria-labelledby="draft-title" hidden>
+        <img id="draft-thumb" alt="" />
+        <div class="draft-text">
+          <strong id="draft-title" data-i18n="draft.title"></strong>
+          <span id="draft-time"></span>
+          <span data-i18n="draft.note"></span>
+        </div>
+        <button type="button" class="icon" id="draft-delete" data-i18n-label="draft.delete"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        <button type="button" class="primary" id="draft-open" data-i18n="draft.open"></button>
+      </section>
+      <button type="button" class="drop" id="drop">
+        <strong data-i18n="drop.title">拖入图片，或点击选择</strong>
+        <span data-i18n="drop.hint">支持 JPG、PNG、WebP、HEIC。截图可以直接粘贴，多选可以批量处理</span>
+      </button>
+      <button type="button" class="ghost" id="open-multi"><svg class="ico" aria-hidden="true"><use href="#i-stack"/></svg><span data-i18n="landing.multi">批量处理和拼长图</span></button>
       <p class="privacy"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="privacy">图片只在你的浏览器里处理，不会上传</span></p>
       <ul class="features">
         <li><svg class="ico" aria-hidden="true"><use href="#i-crop"/></svg><span data-i18n="landing.crop">裁剪和拉直</span></li>
@@ -129,6 +142,77 @@
         </section>
       </aside>
     </div>
+
+    <main class="multi-view">
+      <section class="multi-list">
+        <div class="multi-bar">
+          <button type="button" class="ghost" id="multi-add"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="multi.add"></span></button>
+          <span class="muted" id="multi-count"></span>
+          <span class="grow"></span>
+          <button type="button" class="ghost" id="multi-clear" data-i18n="multi.clear"></button>
+        </div>
+        <ul id="multi-list" class="shots"></ul>
+        <p class="hint multi-empty" data-i18n="multi.empty"></p>
+        <canvas id="stitch-preview" hidden></canvas>
+      </section>
+      <aside class="panel multi-panel" data-i18n-label="panel.label">
+        <div class="chips multi-tabs">
+          <button type="button" class="chip" data-multi="batch" data-i18n="multi.batch"></button>
+          <button type="button" class="chip" data-multi="stitch" data-i18n="multi.stitch"></button>
+        </div>
+        <section data-multi-panel="batch">
+          <label><span class="field-name" data-i18n="batch.size"></span>
+            <select id="batch-size">
+              <option value="keep" data-i18n="batch.keep"></option>
+              <option value="long" data-i18n="batch.long"></option>
+              <option value="percent" data-i18n="batch.percent"></option>
+            </select>
+          </label>
+          <label class="with-unit" id="batch-value-row"><input type="number" id="batch-value" min="1" max="20000" value="2000" inputmode="numeric" data-i18n-label="batch.size" /><span id="batch-unit" class="muted">px</span></label>
+          <div>
+            <span class="field-name" data-i18n="export.format"></span>
+            <div class="chips">
+              <button type="button" class="chip" data-batch-format="keep" data-i18n="batch.same"></button>
+              <button type="button" class="chip" data-batch-format="jpeg">JPG</button>
+              <button type="button" class="chip" data-batch-format="png">PNG</button>
+              <button type="button" class="chip" data-batch-format="webp">WebP</button>
+            </div>
+          </div>
+          <label class="slider" id="batch-quality-row"><span data-i18n="export.quality"></span><output id="batch-quality-out" for="batch-quality">85</output><input type="range" id="batch-quality" min="10" max="100" value="85" /></label>
+          <label><span class="field-name" data-i18n="mark.text"></span><input type="text" id="mark" maxlength="60" dir="auto" data-i18n-hint="mark.hint" /></label>
+          <div id="mark-opts" class="stackv" hidden>
+            <label><span class="field-name" data-i18n="mark.pos"></span>
+              <select id="mark-pos">
+                <option value="br" data-i18n="mark.br"></option>
+                <option value="bl" data-i18n="mark.bl"></option>
+                <option value="tr" data-i18n="mark.tr"></option>
+                <option value="tl" data-i18n="mark.tl"></option>
+                <option value="c" data-i18n="mark.c"></option>
+                <option value="tile" data-i18n="mark.tile"></option>
+              </select>
+            </label>
+            <label class="slider"><span data-i18n="mark.opacity"></span><output id="mark-opacity-out" for="mark-opacity">60%</output><input type="range" id="mark-opacity" min="10" max="100" value="60" /></label>
+          </div>
+          <p class="hint" data-i18n="export.note"></p>
+          <p class="status" id="batch-status" role="status"></p>
+          <button type="button" class="primary" id="batch-run" data-i18n="multi.run"></button>
+          <button type="button" class="primary" id="batch-zip" data-i18n="export.download" hidden></button>
+        </section>
+        <section data-multi-panel="stitch" hidden>
+          <div>
+            <span class="field-name" data-i18n="stitch.dir"></span>
+            <div class="chips">
+              <button type="button" class="chip" data-dir="v" data-i18n="stitch.v"></button>
+              <button type="button" class="chip" data-dir="h" data-i18n="stitch.h"></button>
+            </div>
+          </div>
+          <label class="slider"><span data-i18n="stitch.gap"></span><input type="range" id="stitch-gap" min="0" max="100" value="0" /></label>
+          <label class="with-unit"><span class="field-name" data-i18n="stitch.color"></span><input type="color" id="stitch-color" value="#ffffff" /></label>
+          <p class="hint" id="stitch-need" data-i18n="stitch.need"></p>
+          <button type="button" class="primary" id="stitch-run" data-i18n="stitch.run"></button>
+        </section>
+      </aside>
+    </main>
 
     <dialog id="export-dialog" aria-labelledby="export-title">
       <h2 id="export-title" data-i18n="export.title"></h2>

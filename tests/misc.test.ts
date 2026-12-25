@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { formatBytes, formatFor, outputName } from '../src/core/format';
 import { History } from '../src/core/history';
 import { arrowOutline, contrastColor, penPath } from '../src/core/shapes';
-import { LANGS, pickLang } from '../src/i18n';
-import { zh } from '../src/i18n/zh';
+import { LOCALES, matchLocale, type Messages } from '../src/i18n';
+import zh from '../src/i18n/locales/zh-CN';
 
 describe('历史', () => {
   it('撤销、重做，新操作会丢掉重做', () => {
@@ -59,21 +59,29 @@ describe('形状', () => {
 });
 
 describe('多语言', () => {
+  const files = import.meta.glob<{ default: Messages }>('../src/i18n/locales/*.ts', { eager: true });
   const keys = Object.keys(zh).sort();
-  it.each(Object.entries(LANGS))('%s 的词条齐全，占位符一致', (_code, { dict }) => {
+  // 像素上限有“万像素”和“百万像素”两种说法
+  const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => (m[1] === 'mp' ? 'max' : m[1])).sort();
+  it.each(LOCALES.map((l) => l.code))('%s 的词条齐全，占位符一致', (code) => {
+    const dict = files[`../src/i18n/locales/${code}.ts`].default;
     expect(Object.keys(dict).sort()).toEqual(keys);
-    for (const s of Object.values(dict)) expect(s.trim()).not.toBe('');
+    for (const k of keys as (keyof Messages)[]) {
+      expect(dict[k].trim(), k).not.toBe('');
+      expect(vars(dict[k]), k).toEqual(vars(zh[k]));
+    }
   });
   it('页面里用到的键都存在', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const used = [...html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map((m) => m[1]);
-    expect(used.length).toBeGreaterThan(40);
+    const used = [...html.matchAll(/data-i18n(?:-label|-hint)?="([^"]+)"/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(80);
     expect(used.filter((k) => !(k in zh))).toEqual([]);
   });
-  it('按保存的选择、再按浏览器语言选', () => {
-    expect(pickLang('en', ['zh-CN'])).toBe('en');
-    expect(pickLang('xx', ['zh-TW', 'en'])).toBe('zh-CN');
-    expect(pickLang(null, ['fr-FR', 'en-GB'])).toBe('en');
-    expect(pickLang(null, ['fr-FR'])).toBe('en');
+  it('浏览器语言对应到支持的语言', () => {
+    expect(matchLocale(['zh-HK', 'en'])).toBe('zh-TW');
+    expect(matchLocale(['zh-Hans-SG'])).toBe('zh-CN');
+    expect(matchLocale(['pt-PT'])).toBe('pt-BR');
+    expect(matchLocale(['nl-NL', 'fr-CA'])).toBe('fr');
+    expect(matchLocale(['nl'])).toBe('en');
   });
 });

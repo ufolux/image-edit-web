@@ -28,7 +28,7 @@ export interface Props {
   strength: number;
 }
 
-interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[] }
+export interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[] }
 
 InteractiveFabricObject.ownDefaults = {
   ...InteractiveFabricObject.ownDefaults,
@@ -68,6 +68,8 @@ export class Stage {
   onView: () => void = () => {};
   /** 放下一段新文字后调用 */
   onText: (touch: boolean) => void = () => {};
+  /** 多了一步历史（含撤销和重做），草稿据此保存 */
+  onStep: () => void = () => {};
   placeholder: () => string = () => 'Text';
 
   private history = new History<Snapshot>();
@@ -127,6 +129,37 @@ export class Stage {
   }
 
   get dirty(): boolean { return this.history.canUndo; }
+
+  /** 打开图片并恢复到草稿里的状态。撤销一次就回到原图。 */
+  async openWith(src: Source, snap: Snapshot): Promise<void> {
+    this.open(src);
+    this.history.push(snap);
+    await this.apply(snap);
+  }
+  get state(): Snapshot { return this.history.current; }
+
+  /** 当前画面的小图，草稿卡片用。 */
+  thumb(size: number): string {
+    const k = Math.min(1, size / Math.max(this.geo.w, this.geo.h));
+    const c = makeCanvas(this.geo.w * k, this.geo.h * k);
+    const ctx = ctx2d(c);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.scale(k, k);
+    ctx.drawImage(this.view, 0, 0, this.geo.w, this.geo.h);
+    this.paintObjects(ctx);
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+
+  private paintObjects(ctx: CanvasRenderingContext2D): void {
+    const skip = this.canvas.skipOffscreen;
+    this.canvas.skipOffscreen = false;
+    try {
+      this.canvas.getObjects().forEach((o) => o.render(ctx));
+    } finally {
+      this.canvas.skipOffscreen = skip;
+    }
+  }
 
   /** 把某个几何状态画成位图。大幅缩小时先逐级减半，避免锯齿和摩尔纹。 */
   private renderGeo(geo: Geo, scale: number, readBack = false): HTMLCanvasElement {
@@ -229,13 +262,7 @@ export class Stage {
       applyMatrix(part.data, part.data, m);
       ctx.putImageData(part, 0, y);
     }
-    const skip = this.canvas.skipOffscreen;
-    this.canvas.skipOffscreen = false;
-    try {
-      this.canvas.getObjects().forEach((o) => o.render(ctx));
-    } finally {
-      this.canvas.skipOffscreen = skip;
-    }
+    this.paintObjects(ctx);
     return out;
   }
 
@@ -247,7 +274,9 @@ export class Stage {
   }
 
   commit(): void {
-    if (this.history.push(this.snapshot())) this.onChange();
+    if (!this.history.push(this.snapshot())) return;
+    this.onChange();
+    this.onStep();
   }
 
   get canUndo(): boolean { return this.history.canUndo; }
@@ -261,20 +290,25 @@ export class Stage {
       this.cancelDrawing();
       const snap = step();
       if (!snap) return;
-      const objects = await util.enlivenObjects<FabricObject>(structuredClone(snap.objects));
-      this.canvas.discardActiveObject();
-      this.canvas.remove(...this.canvas.getObjects());
-      const moved = JSON.stringify(this.geo) !== JSON.stringify(snap.geo);
-      const resized = this.geo.w !== snap.geo.w || this.geo.h !== snap.geo.h;
-      this.geo = snap.geo;
-      this.adjust = { ...snap.adjust };
-      if (moved) this.rebuild(); else this.recolor();
-      this.canvas.add(...objects);
-      this.updateTargets();
-      if (resized) this.fit(); else this.onView();
-      this.onChange();
+      await this.apply(snap);
+      this.onStep();
     });
     return this.queue;
+  }
+
+  private async apply(snap: Snapshot): Promise<void> {
+    const objects = await util.enlivenObjects<FabricObject>(structuredClone(snap.objects));
+    this.canvas.discardActiveObject();
+    this.canvas.remove(...this.canvas.getObjects());
+    const moved = JSON.stringify(this.geo) !== JSON.stringify(snap.geo);
+    const resized = this.geo.w !== snap.geo.w || this.geo.h !== snap.geo.h;
+    this.geo = snap.geo;
+    this.adjust = { ...snap.adjust };
+    if (moved) this.rebuild(); else this.recolor();
+    this.canvas.add(...objects);
+    this.updateTargets();
+    if (resized) this.fit(); else this.onView();
+    this.onChange();
   }
 
   // ---------- 几何和调色 ----------
