@@ -55,24 +55,3 @@ jobs:
           name: screenshots-${{ matrix.project }}
           path: screenshots
           retention-days: 14
-      # 临时：把缩小的截图写进日志，方便检查界面，合并前删掉
-      - if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'PY'
-          import base64, glob, io
-          from PIL import Image
-          fs = sorted(glob.glob('screenshots/demo-*.png'))
-          ims = [Image.open(f).convert('RGB') for f in fs]
-          w = ims[0].width if ims[0].width < ims[0].height else 1280
-          ims = [i.resize((w, i.height * w // i.width)) for i in ims]
-          cols = 2
-          h = max(i.height for i in ims)
-          sheet = Image.new('RGB', (cols * (w + 8), -(-len(ims) // cols) * (h + 8)), 'white')
-          for n, i in enumerate(ims):
-              sheet.paste(i, (n % cols * (w + 8), n // cols * (h + 8)))
-          b = io.BytesIO(); sheet.save(b, 'JPEG', quality=85)
-          s = base64.b64encode(b.getvalue()).decode()
-          for k in range(0, len(s), 4000):
-              print('SHEET ' + s[k:k + 4000])
-          PY
