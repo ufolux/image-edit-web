@@ -43,7 +43,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: sudo apt-get install -y -q fonts-noto-cjk
+      - run: sudo apt-get install -y -q fonts-noto-cjk fonts-noto-core
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
         env:

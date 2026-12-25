@@ -16,3 +16,18 @@ export function ctx2d(c: HTMLCanvasElement, readBack = false): CanvasRenderingCo
 export function freeCanvas(c: HTMLCanvasElement | null | undefined): void {
   if (c) { c.width = 0; c.height = 0; }
 }
+
+/** 缩放成指定大小的新画布。大幅缩小时先逐级减半，避免锯齿。 */
+export function scaled(src: HTMLCanvasElement, w: number, h: number): HTMLCanvasElement {
+  let img = src;
+  while (img.width > w * 2 && img.height > h * 2) {
+    const half = makeCanvas(img.width / 2, img.height / 2);
+    ctx2d(half).drawImage(img, 0, 0, half.width, half.height);
+    if (img !== src) freeCanvas(img);
+    img = half;
+  }
+  const out = makeCanvas(w, h);
+  ctx2d(out).drawImage(img, 0, 0, out.width, out.height);
+  if (img !== src) freeCanvas(img);
+  return out;
+}

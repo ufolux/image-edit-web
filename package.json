@@ -15,7 +15,9 @@
   },
   "dependencies": {
     "@jsquash/webp": "^1.5.0",
-    "fabric": "^7.4.0"
+    "fabric": "^7.4.0",
+    "fflate": "^0.8.4",
+    "libheif-js": "^1.23.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

@@ -1,11 +1,15 @@
-export const zh = {
+export default {
   'app.name': '图片快修',
   'app.title': '图片快修 · 裁剪、标注、打码，图片不上传',
   'app.desc': '在浏览器里裁剪、调色、标注和打码，图片不会上传到任何服务器。',
+
   privacy: '图片只在你的浏览器里处理，不会上传',
+
   'lang.label': '语言',
-  'drop.title': '拖入一张图片，或点击选择',
-  'drop.hint': '支持 JPG、PNG、WebP。截图可以直接粘贴',
+
+  'drop.title': '拖入图片，或点击选择',
+  'drop.hint': '支持 JPG、PNG、WebP、HEIC。截图可以直接粘贴，多选可以批量处理',
+
   'landing.title': '改一张图，马上发出去',
   'landing.crop': '裁剪和拉直',
   'landing.adjust': '调色和滤镜',
@@ -21,13 +25,16 @@ export const zh = {
   'tool.pen': '画笔',
   'tool.redact': '打码',
   'tool.resize': '尺寸',
+
   'tools.label': '工具',
+
   'panel.label': '工具选项',
 
   'top.undo': '撤销',
   'top.redo': '重做',
   'top.new': '换一张',
   'top.export': '导出',
+
   'zoom.in': '放大',
   'zoom.out': '缩小',
   'zoom.fit': '适合窗口',
@@ -71,6 +78,7 @@ export const zh = {
   'prop.text': '文字内容',
   'prop.outline': '描边，深浅背景都看得清',
   'prop.delete': '删除',
+
   'text.placeholder': '文字',
 
   'redact.mode': '方式',
@@ -98,14 +106,64 @@ export const zh = {
   'export.done': '已开始下载',
 
   'msg.loading': '正在打开图片…',
-  'msg.loadfail': '编辑器没有加载成功，请检查网络后重试',
+  'msg.loadfail': '没有加载成功，请检查网络后重试',
   'msg.notimage': '这不是图片文件',
-  'msg.heic': '这个浏览器打不开 HEIC 照片，请先转成 JPG，或用 Safari 打开本页',
+  'msg.heic': '这张 HEIC 照片打不开。请检查网络后重试，或先转成 JPG',
   'msg.decode': '打不开这张图片，文件可能已损坏或格式不受支持',
   'msg.scaled': '图片太大，已缩小到 {w}×{h} 再编辑',
-  'msg.discard': '换图会丢掉现在的修改，继续吗？',
+  'msg.discard': '现在的修改会丢掉，继续吗？',
   'msg.exportfail': '导出失败，请换一种格式或缩小尺寸再试',
-  footer: '所有处理都在本机完成',
-};
 
-export type Key = keyof typeof zh;
+  footer: '所有处理都在本机完成',
+
+  'landing.multi': '批量处理和拼长图',
+
+  'top.home': '回首页',
+
+  'draft.title': '上次没改完的图片',
+  'draft.note': '只存在这台设备上，导出后自动删除，最多留 3 天',
+  'draft.open': '继续编辑',
+  'draft.delete': '删除草稿',
+  'draft.lost': '这份草稿打不开，已经删除',
+
+  'multi.batch': '批量处理',
+  'multi.stitch': '拼长图',
+  'multi.add': '添加图片',
+  'multi.clear': '清空',
+  'multi.count': '共 {n} 张',
+  'multi.empty': '把多张图片拖到这里，或点“添加图片”',
+  'multi.up': '往前移',
+  'multi.down': '往后移',
+  'multi.remove': '移除',
+  'multi.run': '开始处理',
+  'multi.running': '正在处理 {i} / {n}',
+  'multi.done': '已完成 {n} 张，共 {size}',
+  'multi.failed': '有 {n} 张没有处理成功',
+  'multi.zipname': '图片',
+
+  'batch.size': '尺寸',
+  'batch.keep': '保持原尺寸',
+  'batch.long': '限制最长边',
+  'batch.percent': '按百分比缩放',
+  'batch.same': '原格式',
+
+  'mark.text': '文字水印',
+  'mark.hint': '留空就不加',
+  'mark.pos': '位置',
+  'mark.br': '右下角',
+  'mark.bl': '左下角',
+  'mark.tr': '右上角',
+  'mark.tl': '左上角',
+  'mark.c': '正中',
+  'mark.tile': '铺满',
+  'mark.opacity': '不透明度',
+
+  'stitch.dir': '方向',
+  'stitch.v': '从上到下',
+  'stitch.h': '从左到右',
+  'stitch.gap': '间距',
+  'stitch.color': '间距颜色',
+  'stitch.run': '拼好并继续编辑',
+  'stitch.need': '至少要两张图片',
+  'stitch.name': '长图',
+};
