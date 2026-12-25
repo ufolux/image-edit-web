@@ -1,0 +1,57 @@
+name: 检查
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+
+  # 在真实的浏览器内核里逐项操作，并检查导出图片的像素
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: chrome, engine: chromium }
+          - { project: safari, engine: webkit }
+          - { project: firefox, engine: firefox }
+          - { project: iphone, engine: webkit }
+          - { project: android, engine: chromium }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: sudo apt-get install -y -q fonts-noto-cjk
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+        env:
+          BASE_PATH: /image-edit-web/
+      - run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.project }}
+          path: screenshots
+          retention-days: 14

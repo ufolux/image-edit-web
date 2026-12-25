@@ -1,0 +1,716 @@
+import {
+  Canvas, FabricObject, IText, InteractiveFabricObject, Path, Point, Rect, util,
+  type TMat2D, type TPointerEvent, type TPointerEventInfo,
+} from 'fabric';
+import { NO_ADJUST, applyMatrix, colorMatrix, type Adjust } from '../core/adjust';
+import { apply, applyOp, fitWithin, mul, scaleOf, startGeo, type Geo, type Op, type Pt } from '../core/geometry';
+import { History } from '../core/history';
+import { averageCells, blockFor, strengthOf, type Cells } from '../core/mosaic';
+import { contrastColor, penPath } from '../core/shapes';
+import { ctx2d, freeCanvas, makeCanvas } from '../io/canvas';
+import { DRAG_PIXELS, PREVIEW_PIXELS } from '../io/limits';
+import type { Source } from '../io/load';
+import { Arrow, Redact, setCellSource, type CellImage, type RedactMode } from './shapes';
+
+export type Tool = 'select' | 'crop' | 'adjust' | 'text' | 'arrow' | 'rect' | 'pen' | 'redact' | 'resize';
+export type Kind = 'text' | 'arrow' | 'rect' | 'pen' | 'redact';
+const DRAW_TOOLS: readonly Tool[] = ['arrow', 'rect', 'pen', 'redact'];
+
+export interface Props {
+  color: string;
+  /** 粗细，1 = 图片长边的千分之一 */
+  stroke: number;
+  /** 字号，单位同上 */
+  font: number;
+  outline: boolean;
+  mode: RedactMode;
+  redactColor: string;
+  strength: number;
+}
+
+interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[] }
+
+InteractiveFabricObject.ownDefaults = {
+  ...InteractiveFabricObject.ownDefaults,
+  objectCaching: false,
+  cornerStyle: 'circle',
+  cornerColor: '#ffffff',
+  cornerStrokeColor: '#0f766e',
+  borderColor: '#0d9488',
+  transparentCorners: false,
+  cornerSize: 12,
+  touchCornerSize: 36,
+  borderScaleFactor: 1.5,
+};
+
+const FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", sans-serif';
+
+export function kindOf(o: FabricObject | undefined): Kind | null {
+  if (o instanceof Redact) return 'redact';
+  if (o instanceof Arrow) return 'arrow';
+  if (o instanceof IText) return 'text';
+  if (o instanceof Path) return 'pen';
+  if (o instanceof Rect) return 'rect';
+  return null;
+}
+
+/** 画布：显示图片和标注、处理鼠标和触摸、维护历史，并按原尺寸导出。 */
+export class Stage {
+  readonly canvas: Canvas;
+  source: Source | null = null;
+  geo: Geo = startGeo(1, 1);
+  adjust: Adjust = NO_ADJUST;
+  tool: Tool = 'select';
+  props: Props = { color: '#e5342b', stroke: 6, font: 50, outline: true, mode: 'mosaic', redactColor: '#111111', strength: 3 };
+  /** 状态变了（选中、历史、工具），界面需要刷新 */
+  onChange: () => void = () => {};
+  /** 视图变了（缩放、平移、换尺寸），裁剪框需要重新定位 */
+  onView: () => void = () => {};
+  /** 放下一段新文字后调用 */
+  onText: (touch: boolean) => void = () => {};
+  placeholder: () => string = () => 'Text';
+
+  private history = new History<Snapshot>();
+  private mips: HTMLCanvasElement[] = [];
+  private view = makeCanvas(1, 1);
+  private viewScale = 1;
+  private raw: ImageData | null = null;
+  private rawCells = new Map<number, Cells>();
+  private cellImages = new Map<number, CellImage>();
+  private drawing: { from: Pt; obj: FabricObject | null; pts: Pt[] } | null = null;
+  private pan: { x: number; y: number } | null = null;
+  private pinch: { dist: number; mid: Pt } | null = null;
+  private spaceDown = false;
+  private fitted = true;
+  private queue: Promise<void> = Promise.resolve();
+  private checker: CanvasPattern | null = null;
+
+  constructor(private host: HTMLElement, el: HTMLCanvasElement) {
+    this.canvas = new Canvas(el, { preserveObjectStacking: true, selection: true, targetFindTolerance: 6, fireMiddleClick: false });
+    setCellSource((b) => this.cells(b));
+    const c = this.canvas;
+    c.on('before:render', ({ ctx }) => this.drawImage(ctx));
+    c.on('after:render', ({ ctx }) => this.drawPenStroke(ctx));
+    c.on('mouse:down', (e) => this.down(e));
+    c.on('mouse:move', (e) => this.move(e));
+    c.on('mouse:up', (e) => this.up(e));
+    c.on('object:modified', () => this.commit());
+    c.on('text:changed', () => this.onChange());
+    c.on('text:editing:exited', ({ target }) => {
+      if (!target.text.trim()) c.remove(target);
+      this.commit();
+    });
+    const sel = () => { this.updateTargets(); this.onChange(); };
+    c.on('selection:created', sel);
+    c.on('selection:updated', sel);
+    c.on('selection:cleared', sel);
+    this.wireViewInput();
+    new ResizeObserver(() => this.layout()).observe(host);
+  }
+
+  // ---------- 图片 ----------
+
+  open(src: Source): void {
+    freeCanvas(this.source?.canvas);
+    this.mips.forEach(freeCanvas);
+    this.mips = [];
+    this.source = src;
+    this.geo = startGeo(src.w, src.h);
+    this.adjust = NO_ADJUST;
+    this.canvas.discardActiveObject();
+    this.canvas.remove(...this.canvas.getObjects());
+    this.rebuild();
+    this.history.reset(this.snapshot());
+    this.layout();
+    this.fit();
+    this.onChange();
+  }
+
+  get dirty(): boolean { return this.history.canUndo; }
+
+  /** 把某个几何状态画成位图。大幅缩小时先逐级减半，避免锯齿和摩尔纹。 */
+  private renderGeo(geo: Geo, scale: number, readBack = false): HTMLCanvasElement {
+    const out = makeCanvas(geo.w * scale, geo.h * scale);
+    const ctx = ctx2d(out, readBack);
+    // 输出尺寸取整后的实际比例
+    let m = mul([out.width / geo.w, 0, 0, out.height / geo.h, 0, 0], geo.m);
+    let img = this.source!.canvas;
+    let level = 0;
+    while (scaleOf(m) < 0.5 && Math.min(img.width, img.height) > 8) {
+      if (!this.mips[level]) {
+        const half = makeCanvas(img.width / 2, img.height / 2);
+        ctx2d(half).drawImage(img, 0, 0, half.width, half.height);
+        this.mips[level] = half;
+      }
+      const half = this.mips[level++];
+      m = mul(m, [img.width / half.width, 0, 0, img.height / half.height, 0, 0]);
+      img = half;
+    }
+    ctx.setTransform(...(m as TMat2D));
+    // 只有整数搬移时关掉插值，像素原样保留
+    const exact = m.slice(0, 4).every((v) => Math.abs(v - Math.round(v)) < 1e-9) && Math.abs(scaleOf(m) - 1) < 1e-9;
+    ctx.imageSmoothingEnabled = !exact;
+    ctx.drawImage(img, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return out;
+  }
+
+  private rebuild(pixels = PREVIEW_PIXELS): void {
+    const { k } = fitWithin(this.geo.w, this.geo.h, pixels);
+    const shot = this.renderGeo(this.geo, k, true);
+    this.viewScale = shot.width / this.geo.w;
+    this.raw = ctx2d(shot, true).getImageData(0, 0, shot.width, shot.height);
+    freeCanvas(this.view);
+    this.view = shot;
+    this.rawCells.clear();
+    this.recolor();
+  }
+
+  private recolor(): void {
+    if (!this.raw) return;
+    const { width, height, data } = this.raw;
+    const out = new ImageData(width, height);
+    applyMatrix(data, out.data, colorMatrix(this.adjust));
+    ctx2d(this.view, true).putImageData(out, 0, 0);
+    this.cellImages.forEach((c) => freeCanvas(c.image));
+    this.cellImages.clear();
+    this.canvas.requestRenderAll();
+  }
+
+  private cells(block: number): CellImage | null {
+    if (!this.raw) return null;
+    const hit = this.cellImages.get(block);
+    if (hit) return hit;
+    let raw = this.rawCells.get(block);
+    if (!raw) {
+      raw = averageCells(this.raw.data, this.raw.width, this.raw.height, this.viewScale, block);
+      this.rawCells.set(block, raw);
+    }
+    const data = new ImageData(raw.cols, raw.rows);
+    applyMatrix(raw.data, data.data, colorMatrix(this.adjust));
+    const image = makeCanvas(raw.cols, raw.rows);
+    ctx2d(image).putImageData(data, 0, 0);
+    const made = { image, w: raw.cols * block, h: raw.rows * block };
+    this.cellImages.set(block, made);
+    return made;
+  }
+
+  private drawImage(ctx: CanvasRenderingContext2D): void {
+    if (!this.source) return;
+    const v = this.canvas.viewportTransform;
+    const { w, h } = this.geo;
+    ctx.save();
+    ctx.transform(...v);
+    if (this.source.type !== 'image/jpeg') {
+      this.checker ??= makeChecker(ctx);
+      if (this.checker) {
+        this.checker.setTransform(new DOMMatrix([1 / v[0], 0, 0, 1 / v[0], 0, 0]));
+        ctx.fillStyle = this.checker;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+    // 放得很大时显示清楚的像素块，方便看截图细节
+    ctx.imageSmoothingEnabled = v[0] < 4;
+    ctx.drawImage(this.view, 0, 0, w, h);
+    ctx.restore();
+  }
+
+  /** 按原尺寸重画一遍：几何 → 调色 → 打码和标注。 */
+  renderFull(): HTMLCanvasElement {
+    this.finishText();
+    this.canvas.discardActiveObject();
+    const out = this.renderGeo(this.geo, 1, true);
+    const ctx = ctx2d(out, true);
+    const m = colorMatrix(this.adjust);
+    const strip = 256;
+    for (let y = 0; y < out.height; y += strip) {
+      const part = ctx.getImageData(0, y, out.width, Math.min(strip, out.height - y));
+      applyMatrix(part.data, part.data, m);
+      ctx.putImageData(part, 0, y);
+    }
+    const skip = this.canvas.skipOffscreen;
+    this.canvas.skipOffscreen = false;
+    try {
+      this.canvas.getObjects().forEach((o) => o.render(ctx));
+    } finally {
+      this.canvas.skipOffscreen = skip;
+    }
+    return out;
+  }
+
+  // ---------- 历史 ----------
+
+  private snapshot(): Snapshot {
+    // canvas.toObject 会把多选里的对象换算回画布坐标
+    return { geo: this.geo, adjust: { ...this.adjust }, objects: this.canvas.toObject().objects };
+  }
+
+  commit(): void {
+    if (this.history.push(this.snapshot())) this.onChange();
+  }
+
+  get canUndo(): boolean { return this.history.canUndo; }
+  get canRedo(): boolean { return this.history.canRedo; }
+  undo(): Promise<void> { return this.travel(() => this.history.undo()); }
+  redo(): Promise<void> { return this.travel(() => this.history.redo()); }
+
+  private travel(step: () => Snapshot | undefined): Promise<void> {
+    this.queue = this.queue.then(async () => {
+      this.finishText();
+      this.cancelDrawing();
+      const snap = step();
+      if (!snap) return;
+      const objects = await util.enlivenObjects<FabricObject>(structuredClone(snap.objects));
+      this.canvas.discardActiveObject();
+      this.canvas.remove(...this.canvas.getObjects());
+      const moved = JSON.stringify(this.geo) !== JSON.stringify(snap.geo);
+      const resized = this.geo.w !== snap.geo.w || this.geo.h !== snap.geo.h;
+      this.geo = snap.geo;
+      this.adjust = { ...snap.adjust };
+      if (moved) this.rebuild(); else this.recolor();
+      this.canvas.add(...objects);
+      this.updateTargets();
+      if (resized) this.fit(); else this.onView();
+      this.onChange();
+    });
+    return this.queue;
+  }
+
+  // ---------- 几何和调色 ----------
+
+  /** 应用一步几何操作，标注跟着走。 */
+  transform(op: Op, record = true): void {
+    this.finishText();
+    this.canvas.discardActiveObject();
+    this.geo = applyOp(this.geo, op);
+    this.canvas.getObjects().forEach((o) => transformObject(o, op));
+    this.rebuild();
+    this.fit();
+    if (record) this.commit();
+    this.onChange();
+  }
+
+  /** 拉直时的实时预览。从 base 状态重新算，不累积误差，也不记历史。 */
+  previewFrom(base: PreviewBase, op: Op): void {
+    this.geo = applyOp(base.geo, op);
+    base.objects.forEach(({ obj, pos }) => { obj.set(pos); transformObject(obj, op); });
+    this.rebuild(DRAG_PIXELS);
+    this.fit();
+  }
+  previewBase(): PreviewBase {
+    this.finishText();
+    this.canvas.discardActiveObject();
+    return {
+      geo: this.geo,
+      objects: this.canvas.getObjects().map((obj) => ({ obj, pos: { left: obj.left, top: obj.top, angle: obj.angle } })),
+    };
+  }
+  restoreBase(base: PreviewBase): void {
+    this.geo = base.geo;
+    base.objects.forEach(({ obj, pos }) => { obj.set(pos); obj.setCoords(); });
+    this.rebuild();
+    this.fit();
+  }
+
+  setAdjust(patch: Partial<Adjust>): void {
+    this.adjust = { ...this.adjust, ...patch };
+    this.recolor();
+  }
+
+  // ---------- 工具和属性 ----------
+
+  /** 粗细、字号的基本单位：图片长边的千分之一。 */
+  get unit(): number { return Math.max(this.geo.w, this.geo.h) / 1000; }
+
+  setTool(tool: Tool): void {
+    if (tool !== this.tool) {
+      this.finishText();
+      this.cancelDrawing();
+      this.tool = tool;
+      this.canvas.discardActiveObject();
+    }
+    this.canvas.defaultCursor = DRAW_TOOLS.includes(tool) ? 'crosshair' : tool === 'text' ? 'text' : 'default';
+    this.canvas.selection = tool === 'select' && !matchMedia('(pointer: coarse)').matches;
+    this.updateTargets();
+    this.canvas.requestRenderAll();
+    this.onChange();
+  }
+
+  get active(): FabricObject | undefined { return this.canvas.getActiveObject(); }
+
+  /** 画图时只有刚画好的那个能拖，否则在方框里面再画箭头会变成拖动方框。 */
+  private updateTargets(): void {
+    const active = this.canvas.getActiveObjects();
+    const all = this.tool === 'select' || this.tool === 'text';
+    this.canvas.getObjects().forEach((o) => { o.evented = all || active.includes(o); });
+  }
+
+  /** 选中对象的属性；没选中时是下一个要画的默认值。 */
+  current(): Props {
+    const o = this.active;
+    const u = this.unit;
+    const p = { ...this.props };
+    if (o instanceof Redact) {
+      p.mode = o.mode;
+      p.strength = strengthOf(o.block, this.geo.w, this.geo.h);
+      if (o.mode === 'solid') p.redactColor = String(o.fill);
+    } else if (o instanceof Arrow) {
+      p.color = String(o.fill);
+      p.stroke = o.thick / u;
+    } else if (o instanceof IText) {
+      p.color = String(o.fill);
+      p.font = (o.fontSize * o.scaleY) / u;
+      p.outline = o.strokeWidth > 0;
+    } else if (o instanceof Path) {
+      p.color = String(o.stroke);
+      p.stroke = (o.strokeWidth * o.scaleX) / u;
+    } else if (o instanceof Rect) {
+      p.color = String(o.stroke);
+      p.stroke = o.strokeWidth / u;
+    }
+    return p;
+  }
+
+  setProps(patch: Partial<Props>): void {
+    this.props = { ...this.props, ...patch };
+    const o = this.active;
+    const u = this.unit;
+    if (o instanceof Redact) {
+      if (patch.mode) o.mode = patch.mode;
+      if (patch.strength) o.block = blockFor(patch.strength, this.geo.w, this.geo.h);
+      if (patch.redactColor) o.set('fill', patch.redactColor);
+    } else if (o instanceof Arrow) {
+      if (patch.color) o.set('fill', patch.color);
+      if (patch.stroke) o.setThick(patch.stroke * u);
+    } else if (o instanceof IText) {
+      if (patch.font) o.set({ fontSize: patch.font * u, scaleX: 1, scaleY: 1 });
+      if (patch.color) o.set('fill', patch.color);
+      if (patch.outline !== undefined || patch.color || patch.font) styleOutline(o, patch.outline ?? o.strokeWidth > 0);
+      o.setCoords();
+    } else if (o instanceof Path) {
+      if (patch.color) o.set('stroke', patch.color);
+      if (patch.stroke) o.set('strokeWidth', (patch.stroke * u) / o.scaleX);
+      o.setCoords();
+    } else if (o instanceof Rect) {
+      if (patch.color) o.set('stroke', patch.color);
+      if (patch.stroke) o.set('strokeWidth', patch.stroke * u);
+      o.setCoords();
+    }
+    this.canvas.requestRenderAll();
+    this.onChange();
+  }
+
+  get text(): string { const o = this.active; return o instanceof IText ? o.text : ''; }
+  setText(s: string): void {
+    const o = this.active;
+    if (!(o instanceof IText)) return;
+    // 面板里输入时不在画布上编辑，避免两个输入框抢光标
+    if (o.isEditing) o.exitEditing();
+    o.set('text', s);
+    o.setCoords();
+    this.canvas.requestRenderAll();
+  }
+  /** 面板里的文字输入结束。空文字直接删掉。 */
+  endText(): void {
+    this.dropEmptyText();
+    this.commit();
+  }
+  private dropEmptyText(): void {
+    const empty = this.canvas.getObjects().filter((o) => o instanceof IText && !o.isEditing && !o.text.trim());
+    if (empty.length) { this.canvas.discardActiveObject(); this.canvas.remove(...empty); }
+  }
+  private finishText(): void {
+    const o = this.active;
+    if (o instanceof IText && o.isEditing) o.exitEditing();
+    this.dropEmptyText();
+  }
+
+  removeActive(): void {
+    const list = this.canvas.getActiveObjects();
+    if (!list.length) return;
+    const o = this.active;
+    if (o instanceof IText && o.isEditing) return;
+    this.canvas.discardActiveObject();
+    this.canvas.remove(...list);
+    this.commit();
+    this.onChange();
+  }
+
+  deselect(): void {
+    this.cancelDrawing();
+    this.finishText();
+    this.canvas.discardActiveObject();
+    this.canvas.requestRenderAll();
+  }
+
+  // ---------- 画 ----------
+
+  private down({ e, target, scenePoint }: TPointerEventInfo<TPointerEvent>): void {
+    if (this.pinch || target) return;
+    if (DRAW_TOOLS.includes(this.tool)) {
+      this.drawing = { from: scenePoint, obj: null, pts: [scenePoint] };
+    } else if (this.tool === 'select' && isTouch(e)) {
+      this.pan = clientPoint(e);
+    }
+  }
+
+  private move({ e, scenePoint: p }: TPointerEventInfo<TPointerEvent>): void {
+    if (this.pinch) return;
+    if (this.pan) {
+      const at = clientPoint(e);
+      this.panBy(at.x - this.pan.x, at.y - this.pan.y);
+      this.pan = at;
+      return;
+    }
+    const d = this.drawing;
+    if (!d) return;
+    if (this.tool === 'pen') {
+      d.pts.push(p);
+      this.canvas.requestRenderAll();
+      return;
+    }
+    const slop = 4 / this.canvas.getZoom();
+    if (!d.obj) {
+      if (Math.hypot(p.x - d.from.x, p.y - d.from.y) < slop) return;
+      d.obj = this.newShape();
+      d.obj.evented = false;
+      this.canvas.add(d.obj);
+    }
+    if (d.obj instanceof Arrow) {
+      d.obj.setEnds(d.from, p);
+    } else {
+      let w = p.x - d.from.x;
+      let h = p.y - d.from.y;
+      if ('shiftKey' in e && e.shiftKey) {
+        const s = Math.max(Math.abs(w), Math.abs(h));
+        w = Math.sign(w || 1) * s;
+        h = Math.sign(h || 1) * s;
+      }
+      d.obj.set({ left: d.from.x + w / 2, top: d.from.y + h / 2, width: Math.max(1, Math.abs(w)), height: Math.max(1, Math.abs(h)) });
+      d.obj.setCoords();
+    }
+    this.canvas.requestRenderAll();
+  }
+
+  private up({ e, target, scenePoint }: TPointerEventInfo<TPointerEvent>): void {
+    this.pan = null;
+    if (this.tool === 'text' && !target && !this.pinch) { this.placeText(scenePoint, isTouch(e)); return; }
+    const d = this.drawing;
+    this.drawing = null;
+    if (!d) return;
+    let obj = d.obj;
+    if (this.tool === 'pen') {
+      obj = new Path(penPath(d.pts), {
+        fill: '', stroke: this.props.color, strokeWidth: this.props.stroke * this.unit, strokeLineCap: 'round', strokeLineJoin: 'round',
+      });
+      this.canvas.add(obj);
+    }
+    if (!obj) return;
+    obj.evented = true;
+    obj.setCoords();
+    // 画笔往往连着画好几笔，不选中，免得手柄挡住
+    if (this.tool !== 'pen') this.canvas.setActiveObject(obj);
+    this.updateTargets();
+    this.canvas.requestRenderAll();
+    this.commit();
+  }
+
+  private newShape(): FabricObject {
+    const u = this.unit;
+    const { color, stroke, mode, redactColor, strength } = this.props;
+    if (this.tool === 'arrow') return new Arrow({ fill: color, thick: stroke * u });
+    if (this.tool === 'redact') return new Redact({ mode, fill: redactColor, block: blockFor(strength, this.geo.w, this.geo.h) });
+    return new Rect({ fill: 'transparent', stroke: color, strokeWidth: stroke * u, strokeUniform: true, strokeLineJoin: 'round' });
+  }
+
+  private placeText(p: Pt, touch: boolean): void {
+    const text = new IText(this.placeholder(), {
+      left: p.x, top: p.y, fontFamily: FONT, fontWeight: 'bold', fontSize: this.props.font * this.unit,
+      fill: this.props.color, paintFirst: 'stroke', strokeLineJoin: 'round',
+    });
+    styleOutline(text, this.props.outline);
+    this.setTool('select');
+    this.canvas.add(text);
+    this.canvas.setActiveObject(text);
+    if (!touch) { text.enterEditing(); text.selectAll(); }
+    this.commit();
+    this.onText(touch);
+  }
+
+  private drawPenStroke(ctx: CanvasRenderingContext2D): void {
+    const d = this.drawing;
+    if (!d || this.tool !== 'pen') return;
+    ctx.save();
+    ctx.transform(...this.canvas.viewportTransform);
+    ctx.strokeStyle = this.props.color;
+    ctx.lineWidth = this.props.stroke * this.unit;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(new Path2D(penPath(d.pts)));
+    ctx.restore();
+  }
+
+  private cancelDrawing(): void {
+    if (this.drawing?.obj) this.canvas.remove(this.drawing.obj);
+    this.drawing = null;
+    this.pan = null;
+    this.canvas.requestRenderAll();
+  }
+
+  // ---------- 视图 ----------
+
+  private layout(): void {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    if (!w || !h) return;
+    this.canvas.setDimensions({ width: w, height: h });
+    if (this.fitted) this.fit(); else this.onView();
+  }
+
+  private get fitZoom(): number {
+    const pad = Math.min(this.canvas.width, this.canvas.height) < 500 ? 16 : 40;
+    return Math.min((this.canvas.width - pad * 2) / this.geo.w, (this.canvas.height - pad * 2) / this.geo.h, 4);
+  }
+
+  fit(): void {
+    const z = Math.max(0.001, this.fitZoom);
+    this.canvas.setViewportTransform([z, 0, 0, z, (this.canvas.width - this.geo.w * z) / 2, (this.canvas.height - this.geo.h * z) / 2]);
+    this.fitted = true;
+    this.canvas.requestRenderAll();
+    this.onView();
+  }
+
+  get zoom(): number { return this.canvas.getZoom(); }
+
+  zoomBy(k: number, at?: Pt): void {
+    const z = Math.min(16, Math.max(Math.min(this.fitZoom, 1) * 0.5, this.zoom * k));
+    this.canvas.zoomToPoint(new Point(at?.x ?? this.canvas.width / 2, at?.y ?? this.canvas.height / 2), z);
+    this.fitted = false;
+    this.keepInView();
+  }
+
+  private panBy(dx: number, dy: number): void {
+    this.canvas.relativePan(new Point(dx, dy));
+    this.fitted = false;
+    this.keepInView();
+  }
+
+  /** 图片至少留一部分在窗口里，不会拖丢。 */
+  private keepInView(): void {
+    const v = [...this.canvas.viewportTransform] as TMat2D;
+    const keep = 60;
+    v[4] = Math.min(this.canvas.width - keep, Math.max(keep - this.geo.w * v[0], v[4]));
+    v[5] = Math.min(this.canvas.height - keep, Math.max(keep - this.geo.h * v[3], v[5]));
+    this.canvas.setViewportTransform(v);
+    this.canvas.requestRenderAll();
+    this.onView();
+  }
+
+  private wireViewInput(): void {
+    const { host } = this;
+    const local = (x: number, y: number): Pt => { const r = host.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; };
+
+    host.addEventListener('wheel', (e) => {
+      if (!this.source) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) this.zoomBy(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.004)), local(e.clientX, e.clientY));
+      else this.panBy(-e.deltaX, -e.deltaY);
+    }, { passive: false });
+
+    // 双指缩放和平移。在捕获阶段拦下，Fabric 就不会同时画线
+    const two = (e: TouchEvent) => {
+      const [a, b] = [local(e.touches[0].clientX, e.touches[0].clientY), local(e.touches[1].clientX, e.touches[1].clientY)];
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    };
+    host.addEventListener('touchstart', (e) => {
+      if (e.touches.length < 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.cancelDrawing();
+      this.pinch = two(e);
+    }, { capture: true, passive: false });
+    host.addEventListener('touchmove', (e) => {
+      if (!this.pinch) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.touches.length < 2) return;
+      const now = two(e);
+      this.panBy(now.mid.x - this.pinch.mid.x, now.mid.y - this.pinch.mid.y);
+      this.zoomBy(now.dist / this.pinch.dist, now.mid);
+      this.pinch = now;
+    }, { capture: true, passive: false });
+    const end = (e: TouchEvent) => { if (this.pinch && !e.touches.length) setTimeout(() => (this.pinch = null)); };
+    host.addEventListener('touchend', end, true);
+    host.addEventListener('touchcancel', end, true);
+
+    // 按住空格或用鼠标中键拖动画面
+    const typing = () => /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName ?? '');
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !typing() && this.source) { this.spaceDown = true; host.classList.add('grab'); e.preventDefault(); }
+    });
+    addEventListener('keyup', (e) => { if (e.code === 'Space') { this.spaceDown = false; host.classList.remove('grab'); } });
+    host.addEventListener('mousedown', (e) => {
+      if (!this.spaceDown && e.button !== 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      let last = { x: e.clientX, y: e.clientY };
+      const move = (ev: MouseEvent) => { this.panBy(ev.clientX - last.x, ev.clientY - last.y); last = { x: ev.clientX, y: ev.clientY }; };
+      addEventListener('mousemove', move);
+      addEventListener('mouseup', () => removeEventListener('mousemove', move), { once: true });
+    }, true);
+  }
+}
+
+export interface PreviewBase { geo: Geo; objects: { obj: FabricObject; pos: { left: number; top: number; angle: number } }[] }
+
+function styleOutline(o: IText, on: boolean): void {
+  o.set({ stroke: on ? contrastColor(String(o.fill)) : '', strokeWidth: on ? o.fontSize / 7 : 0 });
+}
+
+function transformObject(o: FabricObject, op: Op): void {
+  const k = Math.sqrt(op.sx * op.sy);
+  if (o instanceof Arrow) {
+    const [a, b] = o.ends();
+    o.thick *= k;
+    o.setEnds(apply(op.m, a), apply(op.m, b));
+    return;
+  }
+  const uniform = Math.abs(op.sx - op.sy) < 1e-3 * op.sx;
+  if (!uniform && !(o instanceof IText)) {
+    util.applyTransformToObject(o, util.multiplyTransformMatrices([...op.m] as TMat2D, o.calcTransformMatrix()));
+    if (o.strokeUniform) o.set('strokeWidth', o.strokeWidth * k);
+  } else {
+    const c = apply(op.m, o.getCenterPoint());
+    let angle = o.angle;
+    if (op.flip) {
+      angle = -angle;
+      // 文字只换位置，不变成镜像字；其他标注跟着画面翻
+      if (!(o instanceof IText)) {
+        const horizontal = op.m[0] < 0;
+        o.set(horizontal ? 'flipX' : 'flipY', !(horizontal ? o.flipX : o.flipY));
+      }
+    }
+    o.set('angle', angle + op.rot);
+    if (o instanceof Rect) o.set({ width: o.width * k, height: o.height * k, strokeWidth: o.strokeWidth * k });
+    else o.set({ scaleX: o.scaleX * k, scaleY: o.scaleY * k });
+    o.setPositionByOrigin(new Point(c.x, c.y), 'center', 'center');
+  }
+  if (o instanceof Redact) o.block = Math.max(1, o.block * k);
+  o.setCoords();
+}
+
+const isTouch = (e: TPointerEvent): boolean => 'touches' in e || ('pointerType' in e && e.pointerType === 'touch');
+function clientPoint(e: TPointerEvent): Pt {
+  const p = 'touches' in e ? (e.touches[0] ?? e.changedTouches[0]) : e;
+  return { x: p.clientX, y: p.clientY };
+}
+
+function makeChecker(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  const c = makeCanvas(16, 16);
+  const k = ctx2d(c);
+  k.fillStyle = '#fff';
+  k.fillRect(0, 0, 16, 16);
+  k.fillStyle = '#d5dbdc';
+  k.fillRect(0, 0, 8, 8);
+  k.fillRect(8, 8, 8, 8);
+  return ctx.createPattern(c, 'repeat');
+}
