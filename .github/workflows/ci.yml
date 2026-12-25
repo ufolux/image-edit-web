@@ -55,3 +55,23 @@ jobs:
           name: screenshots-${{ matrix.project }}
           path: screenshots
           retention-days: 14
+      - name: TEMP sheet
+        if: always()
+        run: |
+          python3 -m pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import glob,base64,io
+          from PIL import Image,ImageDraw
+          fs=[f for f in sorted(glob.glob('screenshots/*.png')) if '-4' in f.split('/')[-1][5:10] or '-3' in f.split('/')[-1][5:10] or '1-home' in f]
+          mobile='iphone' in fs[0] or 'android' in fs[0]
+          cw,ch=(330,720) if mobile else (640,420)
+          cols=6 if mobile else 3
+          rows=-(-len(fs)//cols)
+          s=Image.new('RGB',(cw*cols,ch*rows),'#888')
+          for i,f in enumerate(fs):
+              im=Image.open(f).convert('RGB'); im.thumbnail((cw-8,ch-20))
+              s.paste(im,(i%cols*cw+4,i//cols*ch+16)); ImageDraw.Draw(s).text((i%cols*cw+4,i//cols*ch+2),f[12:-4])
+          b=io.BytesIO(); s.save(b,'JPEG',quality=72)
+          t=base64.b64encode(b.getvalue()).decode()
+          for i in range(0,len(t),4000): print('SHEET',t[i:i+4000])
+          PY

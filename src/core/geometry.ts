@@ -6,7 +6,10 @@
  */
 
 /** x' = a·x + c·y + e，y' = b·x + d·y + f */
-export type Mat = readonly [number, number, number, number, number, number];
+export type Affine = readonly [number, number, number, number, number, number];
+/** 透视：在上面的基础上再除以 g·x + h·y + i */
+export type Hom = readonly [number, number, number, number, number, number, number, number, number];
+export type Mat = Affine | Hom;
 export interface Geo { m: Mat; w: number; h: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Pt { x: number; y: number }
@@ -23,23 +26,69 @@ export interface Op {
   sy: number;
 }
 
-export const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
+export const IDENTITY: Affine = [1, 0, 0, 1, 0, 0];
+export const isHom = (m: Mat): m is Hom => m.length === 9;
+const full = (m: Mat): Hom => (isHom(m) ? m : [...m, 0, 0, 1]);
 
 /** 先做 q，再做 p。 */
-export const mul = (p: Mat, q: Mat): Mat => [
-  p[0] * q[0] + p[2] * q[1],
-  p[1] * q[0] + p[3] * q[1],
-  p[0] * q[2] + p[2] * q[3],
-  p[1] * q[2] + p[3] * q[3],
-  p[0] * q[4] + p[2] * q[5] + p[4],
-  p[1] * q[4] + p[3] * q[5] + p[5],
-];
+export function mul(p: Affine, q: Affine): Affine;
+export function mul(p: Mat, q: Mat): Mat;
+export function mul(p: Mat, q: Mat): Mat {
+  if (!isHom(p) && !isHom(q)) {
+    return [
+      p[0] * q[0] + p[2] * q[1],
+      p[1] * q[0] + p[3] * q[1],
+      p[0] * q[2] + p[2] * q[3],
+      p[1] * q[2] + p[3] * q[3],
+      p[0] * q[4] + p[2] * q[5] + p[4],
+      p[1] * q[4] + p[3] * q[5] + p[5],
+    ];
+  }
+  const [a, b, c, d, e, f, g, h, i] = full(p);
+  const [A, B, C, D, E, F, G, H, I] = full(q);
+  return [
+    a * A + c * B + e * G, b * A + d * B + f * G,
+    a * C + c * D + e * H, b * C + d * D + f * H,
+    a * E + c * F + e * I, b * E + d * F + f * I,
+    g * A + h * B + i * G, g * C + h * D + i * H, g * E + h * F + i * I,
+  ];
+}
 
-export const apply = (m: Mat, p: Pt): Pt => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+/** 透视分母。小于等于 0 说明这一点在“地平线”之外，画面里看不到。 */
+export const depth = (m: Mat, p: Pt): number => (isHom(m) ? m[6] * p.x + m[7] * p.y + m[8] : 1);
+
+export function apply(m: Mat, p: Pt): Pt {
+  const w = depth(m, p);
+  return { x: (m[0] * p.x + m[2] * p.y + m[4]) / w, y: (m[1] * p.x + m[3] * p.y + m[5]) / w };
+}
+
+export function invert(m: Mat): Hom {
+  const [a, b, c, d, e, f, g, h, i] = full(m);
+  const det = a * (d * i - f * h) - c * (b * i - f * g) + e * (b * h - d * g);
+  return [
+    (d * i - f * h) / det, (f * g - b * i) / det,
+    (e * h - c * i) / det, (a * i - e * g) / det,
+    (c * f - e * d) / det, (e * b - a * f) / det,
+    (b * h - d * g) / det, (c * g - a * h) / det, (a * d - b * c) / det,
+  ];
+}
+
+/** 透视在 p 点附近近似成的仿射变换。标注是规则形状，只能这样跟着变。 */
+export function localAffine(m: Mat, p: Pt): Affine {
+  if (!isHom(m)) return m;
+  const w = depth(m, p);
+  const q = apply(m, p);
+  const a = (m[0] - q.x * m[6]) / w;
+  const b = (m[1] - q.y * m[6]) / w;
+  const c = (m[2] - q.x * m[7]) / w;
+  const d = (m[3] - q.y * m[7]) / w;
+  return [a, b, c, d, q.x - a * p.x - c * p.y, q.y - b * p.x - d * p.y];
+}
 
 export const startGeo = (w: number, h: number): Geo => ({ m: IDENTITY, w, h });
 export const applyOp = (g: Geo, op: Op): Geo => ({ m: mul(op.m, g.m), w: op.w, h: op.h });
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const base = { rot: 0, flip: false, sx: 1, sy: 1 };
 
 export function rotate90(w: number, h: number, dir: 1 | -1): Op {
@@ -75,12 +124,81 @@ export function straighten(w: number, h: number, deg: number): Op {
   };
 }
 
-/** 矩阵的平均缩放倍数。 */
-export const scaleOf = (m: Mat): number => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+/** 矩阵的平均缩放倍数。透视各处不同，取 p 点附近的。 */
+export function scaleOf(m: Mat, p: Pt = { x: 0, y: 0 }): number {
+  const [a, b, c, d] = localAffine(m, p);
+  return Math.sqrt(Math.abs(a * d - b * c));
+}
+
+/** 左上、右上、右下、左下 */
+export type Quad = readonly [Pt, Pt, Pt, Pt];
+
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** 四个角按顺序围成凸四边形，而且每个角都不太扁，才能拉正。 */
+export function isConvex(q: Quad, min = 0.02): boolean {
+  return q.every((p, i) => {
+    const a = q[(i + 3) % 4];
+    const b = q[(i + 1) % 4];
+    const cross = (b.x - p.x) * (a.y - p.y) - (b.y - p.y) * (a.x - p.x);
+    return cross > min * dist(a, p) * dist(b, p) && dist(p, b) >= 4;
+  });
+}
+
+/** 单位正方形 → 四边形（Heckbert 的公式）。 */
+function squareTo([p0, p1, p2, p3]: Quad): Hom {
+  const x1 = p1.x - p2.x, x2 = p3.x - p2.x, x3 = p0.x - p1.x + p2.x - p3.x;
+  const y1 = p1.y - p2.y, y2 = p3.y - p2.y, y3 = p0.y - p1.y + p2.y - p3.y;
+  const den = x1 * y2 - x2 * y1;
+  const g = (x3 * y2 - x2 * y3) / den;
+  const h = (x1 * y3 - x3 * y1) / den;
+  return [
+    p1.x - p0.x + g * p1.x, p1.y - p0.y + g * p1.y,
+    p3.x - p0.x + h * p3.x, p3.y - p0.y + h * p3.y,
+    p0.x, p0.y, g, h, 1,
+  ];
+}
+
+/** 拉正后的大小：取对边里较长的，细节不丢。给了比例（长边比短边）就保持面积、改成这个比例。 */
+export function quadSize(q: Quad, ratio: number | null, maxPixels = Infinity, maxSide = Infinity): { w: number; h: number } {
+  let w = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
+  let h = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+  if (ratio) {
+    const r = w >= h ? ratio : 1 / ratio;
+    w = Math.sqrt(w * h * r);
+    h = w / r;
+  }
+  const fit = fitWithin(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), maxPixels, maxSide);
+  return { w: fit.w, h: fit.h };
+}
+
+/** 把四边形里的内容拉成 w×h 的长方形。 */
+export function perspective(q: Quad, w: number, h: number): Op {
+  return { ...base, m: mul([w, 0, 0, h, 0, 0], invert(squareTo(q))), w, h };
+}
+
+/**
+ * 一个多边形经过变换后的外接矩形。看不到的部分（地平线外）先切掉，太远的截到画面外一圈。
+ * 打码框靠它保证拉正后仍然盖住原来的内容。完全看不到时返回 null。
+ */
+export function boundsAfter(m: Mat, pts: readonly Pt[], w: number, h: number): Rect | null {
+  const eps = 1e-3 * Math.max(...pts.map((p) => Math.abs(depth(m, p))));
+  const kept: Pt[] = [];
+  pts.forEach((p, i) => {
+    const n = pts[(i + 1) % pts.length];
+    const [a, b] = [depth(m, p) - eps, depth(m, n) - eps];
+    if (a >= 0) kept.push(p);
+    if (a >= 0 !== b >= 0) { const t = a / (a - b); kept.push({ x: p.x + (n.x - p.x) * t, y: p.y + (n.y - p.y) * t }); }
+  });
+  if (!kept.length) return null;
+  const out = kept.map((p) => apply(m, p));
+  const xs = out.map((p) => clamp(p.x, -w, 2 * w));
+  const ys = out.map((p) => clamp(p.y, -h, 2 * h));
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
 
 export type Handle = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se' | 'move';
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** 拖动裁剪框的某个手柄。start 是按下时的框，dx、dy 是图片坐标里的位移，ratio 是宽高比（null 为自由）。 */
 export function dragRect(start: Rect, handle: Handle, dx: number, dy: number, W: number, H: number, ratio: number | null, min = 8): Rect {

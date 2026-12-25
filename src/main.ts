@@ -64,6 +64,14 @@ function pick(input: Iterable<File> | null | undefined): void {
     return;
   }
   void task(async () => {
+    if (view === 'editing' && images.length) {
+      // 正在用贴纸工具时，拖入或粘贴的图片当作贴纸放上去
+      const app = await loadEditor();
+      if (app.wantsImage()) {
+        for (const f of images) await app.insertImage(f);
+        return;
+      }
+    }
     if (images.length > 1) {
       if (view === 'editing' && !(await loadEditor()).mayLeave()) return;
       const m = await loadMulti();

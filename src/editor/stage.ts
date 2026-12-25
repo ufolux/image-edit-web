@@ -3,17 +3,23 @@ import {
   type TMat2D, type TPointerEvent, type TPointerEventInfo,
 } from 'fabric';
 import { NO_ADJUST, applyMatrix, colorMatrix, type Adjust } from '../core/adjust';
-import { apply, applyOp, fitWithin, mul, scaleOf, startGeo, type Geo, type Op, type Pt } from '../core/geometry';
+import { frameBox, type Frame } from '../core/frame';
+import {
+  apply, applyOp, boundsAfter, depth, fitWithin, invert, isHom, localAffine, mul, scaleOf, startGeo, type Affine, type Geo, type Hom, type Op, type Pt,
+} from '../core/geometry';
 import { History } from '../core/history';
 import { averageCells, blockFor, strengthOf, type Cells } from '../core/mosaic';
 import { contrastColor, penPath } from '../core/shapes';
+import { warpRows } from '../core/warp';
 import { ctx2d, freeCanvas, makeCanvas } from '../io/canvas';
-import { DRAG_PIXELS, PREVIEW_PIXELS } from '../io/limits';
+import { DRAG_PIXELS, MAX_PIXELS, MAX_SIDE, PREVIEW_PIXELS } from '../io/limits';
 import type { Source } from '../io/load';
-import { Arrow, Redact, setCellSource, type CellImage, type RedactMode } from './shapes';
+import { assetOf, ensureAsset } from './assets';
+import { imagePath, paintFrame } from './frame';
+import { Arrow, Redact, Sticker, setCellSource, setImageClip, type CellImage, type RedactMode } from './shapes';
 
-export type Tool = 'select' | 'crop' | 'adjust' | 'text' | 'arrow' | 'rect' | 'pen' | 'redact' | 'resize';
-export type Kind = 'text' | 'arrow' | 'rect' | 'pen' | 'redact';
+export type Tool = 'select' | 'crop' | 'persp' | 'adjust' | 'sticker' | 'text' | 'arrow' | 'rect' | 'pen' | 'redact' | 'frame' | 'resize';
+export type Kind = 'text' | 'arrow' | 'rect' | 'pen' | 'redact' | 'sticker' | 'number';
 const DRAW_TOOLS: readonly Tool[] = ['arrow', 'rect', 'pen', 'redact'];
 
 export interface Props {
@@ -26,9 +32,11 @@ export interface Props {
   mode: RedactMode;
   redactColor: string;
   strength: number;
+  /** 贴纸的不透明度，1 到 100 */
+  opacity: number;
 }
 
-export interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[] }
+export interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[]; frame?: Frame | null }
 
 InteractiveFabricObject.ownDefaults = {
   ...InteractiveFabricObject.ownDefaults,
@@ -47,6 +55,7 @@ const FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans G
 
 export function kindOf(o: FabricObject | undefined): Kind | null {
   if (o instanceof Redact) return 'redact';
+  if (o instanceof Sticker) return o.number ? 'number' : 'sticker';
   if (o instanceof Arrow) return 'arrow';
   if (o instanceof IText) return 'text';
   if (o instanceof Path) return 'pen';
@@ -60,8 +69,10 @@ export class Stage {
   source: Source | null = null;
   geo: Geo = startGeo(1, 1);
   adjust: Adjust = NO_ADJUST;
+  /** 截图美化。null 为不加 */
+  frame: Frame | null = null;
   tool: Tool = 'select';
-  props: Props = { color: '#e5342b', stroke: 8, font: 50, outline: true, mode: 'mosaic', redactColor: '#111111', strength: 3 };
+  props: Props = { color: '#e5342b', stroke: 8, font: 50, outline: true, mode: 'mosaic', redactColor: '#111111', strength: 3, opacity: 100 };
   /** 状态变了（选中、历史、工具），界面需要刷新 */
   onChange: () => void = () => {};
   /** 视图变了（缩放、平移、换尺寸），裁剪框需要重新定位 */
@@ -83,6 +94,7 @@ export class Stage {
   private pan: { x: number; y: number } | null = null;
   private pinch: { dist: number; mid: Pt } | null = null;
   private spaceDown = false;
+  private exporting = false;
   private fitted = true;
   private queue: Promise<void> = Promise.resolve();
   private checker: CanvasPattern | null = null;
@@ -90,6 +102,10 @@ export class Stage {
   constructor(private host: HTMLElement, el: HTMLCanvasElement) {
     this.canvas = new Canvas(el, { preserveObjectStacking: true, selection: true, targetFindTolerance: 6, fireMiddleClick: false });
     setCellSource((b) => this.cells(b));
+    setImageClip(() => {
+      const f = this.shownFrame;
+      return f && ((ctx) => imagePath(ctx, this.geo.w, this.geo.h, f));
+    });
     const c = this.canvas;
     c.on('before:render', ({ ctx }) => this.drawImage(ctx));
     c.on('after:render', ({ ctx }) => this.drawPenStroke(ctx));
@@ -119,6 +135,7 @@ export class Stage {
     this.source = src;
     this.geo = startGeo(src.w, src.h);
     this.adjust = NO_ADJUST;
+    this.frame = null;
     this.canvas.discardActiveObject();
     this.canvas.remove(...this.canvas.getObjects());
     this.rebuild();
@@ -139,15 +156,44 @@ export class Stage {
 
   /** 当前画面的小图，草稿卡片用。 */
   thumb(size: number): string {
-    const k = Math.min(1, size / Math.max(this.geo.w, this.geo.h));
-    const c = makeCanvas(this.geo.w * k, this.geo.h * k);
-    const ctx = ctx2d(c);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.scale(k, k);
-    ctx.drawImage(this.view, 0, 0, this.geo.w, this.geo.h);
-    this.paintObjects(ctx);
-    return c.toDataURL('image/jpeg', 0.7);
+    return this.whole(() => {
+      const box = this.box;
+      const k = Math.min(1, size / Math.max(box.w, box.h));
+      const c = makeCanvas(box.w * k, box.h * k);
+      const ctx = ctx2d(c);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.setTransform(k, 0, 0, k, -box.x * k, -box.y * k);
+      this.paintImage(ctx, this.view);
+      this.paintObjects(ctx);
+      return c.toDataURL('image/jpeg', 0.7);
+    });
+  }
+
+  /** 裁剪和透视时要看清原图的边，先不显示背景；导出时总是带上。 */
+  private get shownFrame(): Frame | null {
+    return this.exporting || (this.tool !== 'crop' && this.tool !== 'persp') ? this.frame : null;
+  }
+  /** 整个成品在图片坐标里的范围。 */
+  get box(): { x: number; y: number; w: number; h: number } { return frameBox(this.geo.w, this.geo.h, this.shownFrame); }
+  private whole<T>(work: () => T): T {
+    this.exporting = true;
+    try { return work(); } finally { this.exporting = false; }
+  }
+
+  /** 画图片本身，有美化时连背景、阴影和圆角一起。ctx 已经在图片坐标里。 */
+  private paintImage(ctx: CanvasRenderingContext2D, image: HTMLCanvasElement): void {
+    const { w, h } = this.geo;
+    const f = this.shownFrame;
+    ctx.save();
+    if (f) {
+      paintFrame(ctx, w, h, f);
+      ctx.beginPath();
+      imagePath(ctx, w, h, f);
+      ctx.clip();
+    }
+    ctx.drawImage(image, 0, 0, w, h);
+    ctx.restore();
   }
 
   private paintObjects(ctx: CanvasRenderingContext2D): void {
@@ -166,9 +212,11 @@ export class Stage {
     const ctx = ctx2d(out, readBack);
     // 输出尺寸取整后的实际比例
     let m = mul([out.width / geo.w, 0, 0, out.height / geo.h, 0, 0], geo.m);
+    // 透视的缩放各处不同，以画面中心为准
+    let mid = apply(invert(m), { x: out.width / 2, y: out.height / 2 });
     let img = this.source!.canvas;
     let level = 0;
-    while (scaleOf(m) < 0.5 && Math.min(img.width, img.height) > 8) {
+    while (scaleOf(m, mid) < 0.5 && Math.min(img.width, img.height) > 8) {
       if (!this.mips[level]) {
         const half = makeCanvas(img.width / 2, img.height / 2);
         ctx2d(half).drawImage(img, 0, 0, half.width, half.height);
@@ -176,9 +224,11 @@ export class Stage {
       }
       const half = this.mips[level++];
       m = mul(m, [img.width / half.width, 0, 0, img.height / half.height, 0, 0]);
+      mid = { x: (mid.x * half.width) / img.width, y: (mid.y * half.height) / img.height };
       img = half;
     }
-    ctx.setTransform(...(m as TMat2D));
+    if (isHom(m)) { warp(img, m, out, ctx); return out; }
+    ctx.setTransform(...([...m] as TMat2D));
     // 只有整数搬移时关掉插值，像素原样保留
     const exact = m.slice(0, 4).every((v) => Math.abs(v - Math.round(v)) < 1e-9) && Math.abs(scaleOf(m) - 1) < 1e-9;
     ctx.imageSmoothingEnabled = !exact;
@@ -230,29 +280,32 @@ export class Stage {
   private drawImage(ctx: CanvasRenderingContext2D): void {
     if (!this.source) return;
     const v = this.canvas.viewportTransform;
-    const { w, h } = this.geo;
+    const box = this.box;
     ctx.save();
     ctx.transform(...v);
-    if (this.source.type !== 'image/jpeg') {
+    if (this.source.type !== 'image/jpeg' || this.shownFrame?.bg === 'none') {
       this.checker ??= makeChecker(ctx);
       if (this.checker) {
         this.checker.setTransform(new DOMMatrix([1 / v[0], 0, 0, 1 / v[0], 0, 0]));
         ctx.fillStyle = this.checker;
-        ctx.fillRect(0, 0, w, h);
+        ctx.fillRect(box.x, box.y, box.w, box.h);
       }
     }
     // 放得很大时显示清楚的像素块，方便看截图细节
     ctx.imageSmoothingEnabled = v[0] < 4;
-    ctx.drawImage(this.view, 0, 0, w, h);
+    this.paintImage(ctx, this.view);
     ctx.restore();
   }
 
-  /** 按原尺寸重画一遍：几何 → 调色 → 打码和标注。 */
+  /** 按原尺寸重画一遍：几何 → 调色 → 美化 → 打码和标注。 */
   renderFull(): HTMLCanvasElement {
     this.finishText();
     // 多选时对象坐标是相对选区的，要先换算回来；单选不用取消，导出后可以接着改
     if (this.canvas.getActiveObjects().length > 1) this.canvas.discardActiveObject();
-    const out = this.renderGeo(this.geo, 1, true);
+    const box = frameBox(this.geo.w, this.geo.h, this.frame);
+    // 加了背景可能超过画布上限，这时整体缩小一点
+    const { k } = fitWithin(box.w, box.h, MAX_PIXELS, MAX_SIDE);
+    const out = this.renderGeo(this.geo, k, true);
     const ctx = ctx2d(out, true);
     const m = colorMatrix(this.adjust);
     const strip = 256;
@@ -261,15 +314,23 @@ export class Stage {
       applyMatrix(part.data, part.data, m);
       ctx.putImageData(part, 0, y);
     }
-    this.paintObjects(ctx);
-    return out;
+    if (!this.frame) { this.paintObjects(ctx); return out; }
+    return this.whole(() => {
+      const framed = makeCanvas(box.w * k, box.h * k);
+      const fc = ctx2d(framed);
+      fc.setTransform(k, 0, 0, k, -box.x * k, -box.y * k);
+      this.paintImage(fc, out);
+      freeCanvas(out);
+      this.paintObjects(fc);
+      return framed;
+    });
   }
 
   // ---------- 历史 ----------
 
   private snapshot(): Snapshot {
     // canvas.toObject 会把多选里的对象换算回画布坐标
-    return { geo: this.geo, adjust: { ...this.adjust }, objects: this.canvas.toObject().objects };
+    return { geo: this.geo, adjust: { ...this.adjust }, objects: this.canvas.toObject().objects, frame: this.frame };
   }
 
   commit(): void {
@@ -296,17 +357,19 @@ export class Stage {
   }
 
   private async apply(snap: Snapshot): Promise<void> {
-    const objects = await util.enlivenObjects<FabricObject>(structuredClone(snap.objects));
+    const ready = await Promise.all(snap.objects.map((o) => (o.type === 'Sticker' ? ensureAsset(String(o.asset)) : true)));
+    const objects = await util.enlivenObjects<FabricObject>(structuredClone(snap.objects.filter((_, i) => ready[i])));
     this.canvas.discardActiveObject();
     this.canvas.remove(...this.canvas.getObjects());
     const moved = JSON.stringify(this.geo) !== JSON.stringify(snap.geo);
-    const resized = this.geo.w !== snap.geo.w || this.geo.h !== snap.geo.h;
+    const before = JSON.stringify(this.box);
     this.geo = snap.geo;
+    this.frame = snap.frame ?? null;
     this.adjust = { ...snap.adjust };
     if (moved) this.rebuild(); else this.recolor();
     this.canvas.add(...objects);
     this.updateTargets();
-    if (resized) this.fit(); else this.onView();
+    if (before !== JSON.stringify(this.box)) this.fit(); else this.onView();
     this.onChange();
   }
 
@@ -317,7 +380,7 @@ export class Stage {
     this.finishText();
     this.canvas.discardActiveObject();
     this.geo = applyOp(this.geo, op);
-    this.canvas.getObjects().forEach((o) => transformObject(o, op));
+    this.canvas.remove(...this.canvas.getObjects().filter((o) => !transformObject(o, op)));
     this.rebuild();
     this.fit();
     if (record) this.commit();
@@ -354,6 +417,13 @@ export class Stage {
     this.canvas.renderAll();
   }
 
+  /** 改截图美化。null 为去掉。 */
+  setFrame(frame: Frame | null): void {
+    this.frame = frame;
+    this.fit();
+    this.onChange();
+  }
+
   // ---------- 工具和属性 ----------
 
   /** 粗细、字号的基本单位：图片长边的千分之一。 */
@@ -363,11 +433,13 @@ export class Stage {
     if (tool !== this.tool) {
       this.finishText();
       this.cancelDrawing();
+      const box = JSON.stringify(this.box);
       this.tool = tool;
       this.canvas.discardActiveObject();
+      if (box !== JSON.stringify(this.box)) this.fit();
     }
     this.canvas.defaultCursor = DRAW_TOOLS.includes(tool) ? 'crosshair' : tool === 'text' ? 'text' : 'default';
-    this.canvas.selection = tool === 'select' && !matchMedia('(pointer: coarse)').matches;
+    this.canvas.selection = (tool === 'select' || tool === 'sticker') && !matchMedia('(pointer: coarse)').matches;
     this.updateTargets();
     this.canvas.requestRenderAll();
     this.onChange();
@@ -378,7 +450,7 @@ export class Stage {
   /** 画图时只有刚画好的那个能拖，否则在方框里面再画箭头会变成拖动方框。 */
   private updateTargets(): void {
     const active = this.canvas.getActiveObjects();
-    const all = this.tool === 'select' || this.tool === 'text';
+    const all = this.tool === 'select' || this.tool === 'text' || this.tool === 'sticker' || this.tool === 'frame';
     this.canvas.getObjects().forEach((o) => { o.evented = all || active.includes(o); });
   }
 
@@ -391,6 +463,9 @@ export class Stage {
       p.mode = o.mode;
       p.strength = strengthOf(o.block, this.geo.w, this.geo.h);
       if (o.mode === 'solid') p.redactColor = String(o.fill);
+    } else if (o instanceof Sticker) {
+      p.opacity = Math.round(o.opacity * 100);
+      if (o.number) p.color = String(o.fill);
     } else if (o instanceof Arrow) {
       p.color = String(o.fill);
       p.stroke = o.thick / u;
@@ -416,6 +491,9 @@ export class Stage {
       if (patch.mode) o.mode = patch.mode;
       if (patch.strength) o.block = blockFor(patch.strength, this.geo.w, this.geo.h);
       if (patch.redactColor) o.set('fill', patch.redactColor);
+    } else if (o instanceof Sticker) {
+      if (patch.opacity) o.set('opacity', patch.opacity / 100);
+      if (patch.color && o.number) o.set('fill', patch.color);
     } else if (o instanceof Arrow) {
       if (patch.color) o.set('fill', patch.color);
       if (patch.stroke) o.setThick(patch.stroke * u);
@@ -486,7 +564,7 @@ export class Stage {
     if (this.pinch || target) return;
     if (DRAW_TOOLS.includes(this.tool)) {
       this.drawing = { from: scenePoint, obj: null, pts: [scenePoint] };
-    } else if (this.tool === 'select' && isTouch(e)) {
+    } else if ((this.tool === 'select' || this.tool === 'sticker' || this.tool === 'frame') && isTouch(e)) {
       this.pan = clientPoint(e);
     }
   }
@@ -576,6 +654,43 @@ export class Stage {
     this.onText(touch);
   }
 
+  /** 把贴纸放到当前看得见的画面中间。asset 为 'num' 时放下一个序号。 */
+  async placeSticker(asset: string): Promise<void> {
+    let id = asset;
+    if (id === 'num') {
+      const used = this.canvas.getObjects().map((o) => (o instanceof Sticker ? Number(o.number) : 0));
+      id = `num:${Math.max(0, ...used) + 1}`;
+    }
+    const src = this.source;
+    if (!(await ensureAsset(id)) || src !== this.source) return;
+    const a = assetOf(id) ?? { w: 100, h: 100 };
+    const { w, h } = this.geo;
+    // 序号和表情小一点，自己的图片大一点
+    const side = Math.max(w, h) * (id.startsWith('num:') ? 0.07 : id.startsWith('emoji:') ? 0.14 : 0.3);
+    const k = Math.min(side / Math.max(a.w, a.h), w / a.w, h / a.h);
+    const v = this.canvas.viewportTransform;
+    const seen = (len: number, size: number, off: number) => (Math.max(0, -off / v[0]) + Math.min(len, (size - off) / v[0])) / 2;
+    const at = { x: seen(w, this.canvas.width, v[4]), y: seen(h, this.canvas.height, v[5]) };
+    // 连着放几个时错开，不会叠在一起看不见
+    while (this.canvas.getObjects().some((o) => o instanceof Sticker && Math.hypot(o.left - at.x, o.top - at.y) < side * 0.2)) {
+      at.x += side * 0.5;
+      at.y += side * 0.3;
+      if (at.x > w || at.y > h) { at.x = w * (0.2 + Math.random() * 0.6); at.y = h * (0.2 + Math.random() * 0.6); }
+    }
+    const o = new Sticker({
+      asset: id, width: a.w, height: a.h, scaleX: k, scaleY: k, left: at.x, top: at.y, opacity: this.props.opacity / 100, fill: this.props.color,
+    });
+    this.canvas.add(o);
+    this.canvas.setActiveObject(o);
+    this.updateTargets();
+    this.canvas.requestRenderAll();
+    this.commit();
+  }
+  /** 当前画面用到的用户图片，草稿要一起保存。 */
+  get userAssets(): string[] {
+    return [...new Set(this.state.objects.map((o) => String(o.asset ?? '')).filter((id) => id.startsWith('user:')))];
+  }
+
   private drawPenStroke(ctx: CanvasRenderingContext2D): void {
     const d = this.drawing;
     if (!d || this.tool !== 'pen') return;
@@ -607,12 +722,14 @@ export class Stage {
 
   private get fitZoom(): number {
     const pad = Math.min(this.canvas.width, this.canvas.height) < 500 ? 16 : 40;
-    return Math.min((this.canvas.width - pad * 2) / this.geo.w, (this.canvas.height - pad * 2) / this.geo.h, 4);
+    const { w, h } = this.box;
+    return Math.min((this.canvas.width - pad * 2) / w, (this.canvas.height - pad * 2) / h, 4);
   }
 
   fit(): void {
     const z = Math.max(0.001, this.fitZoom);
-    this.canvas.setViewportTransform([z, 0, 0, z, (this.canvas.width - this.geo.w * z) / 2, (this.canvas.height - this.geo.h * z) / 2]);
+    const { x, y, w, h } = this.box;
+    this.canvas.setViewportTransform([z, 0, 0, z, (this.canvas.width - w * z) / 2 - x * z, (this.canvas.height - h * z) / 2 - y * z]);
     this.fitted = true;
     this.canvas.requestRenderAll();
     this.onView();
@@ -637,8 +754,9 @@ export class Stage {
   private keepInView(): void {
     const v = [...this.canvas.viewportTransform] as TMat2D;
     const keep = 60;
-    v[4] = Math.min(this.canvas.width - keep, Math.max(keep - this.geo.w * v[0], v[4]));
-    v[5] = Math.min(this.canvas.height - keep, Math.max(keep - this.geo.h * v[3], v[5]));
+    const { box } = this;
+    v[4] = Math.min(this.canvas.width - keep - box.x * v[0], Math.max(keep - (box.x + box.w) * v[0], v[4]));
+    v[5] = Math.min(this.canvas.height - keep - box.y * v[3], Math.max(keep - (box.y + box.h) * v[3], v[5]));
     this.canvas.setViewportTransform(v);
     this.canvas.requestRenderAll();
     this.onView();
@@ -705,26 +823,83 @@ function styleOutline(o: IText, on: boolean): void {
   o.set({ stroke: on ? contrastColor(String(o.fill)) : '', strokeWidth: on ? o.fontSize / 7 : 0 });
 }
 
-function transformObject(o: FabricObject, op: Op): void {
+/** 用逐像素取样画出透视。只读用得到的那块源图，省内存。 */
+function warp(img: HTMLCanvasElement, m: Hom, out: HTMLCanvasElement, ctx: CanvasRenderingContext2D): void {
+  const inv = invert(m);
+  const corners = [[0, 0], [out.width, 0], [out.width, out.height], [0, out.height]].map(([x, y]) => apply(inv, { x, y }));
+  const [xs, ys] = [corners.map((p) => p.x), corners.map((p) => p.y)];
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)) - 1);
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)) - 1);
+  const x1 = Math.min(img.width, Math.ceil(Math.max(...xs)) + 1);
+  const y1 = Math.min(img.height, Math.ceil(Math.max(...ys)) + 1);
+  const src = ctx2d(img).getImageData(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  const shifted = mul([1, 0, 0, 1, -x0, -y0], inv) as Hom;
+  for (let y = 0; y < out.height; y += 256) {
+    const part = ctx.createImageData(out.width, Math.min(256, out.height - y));
+    warpRows(src, shifted, out.width, y, part.height, part.data);
+    ctx.putImageData(part, 0, y);
+  }
+}
+
+/** 拉正时标注怎么跟着变。返回 false 表示它在画面外，应该拿掉。 */
+function warpObject(o: FabricObject, op: Op): boolean {
+  const c = o.getCenterPoint();
+  if (o instanceof Rect) {
+    // 方框和打码框不能变成梯形，用外接矩形。打码宁可多盖一点，也不能漏
+    const m = o.calcTransformMatrix();
+    const [x, y] = [o.width / 2, o.height / 2];
+    const corners = [[-x, -y], [x, -y], [x, y], [-x, y]].map(([px, py]) => new Point(px, py).transform(m));
+    const r = boundsAfter(op.m, corners, op.w, op.h);
+    if (!r) return false;
+    const k = depth(op.m, c) > 0 ? scaleOf(op.m, c) : 1;
+    o.set({ angle: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, flipX: false, flipY: false, width: r.w, height: r.h, strokeWidth: o.strokeWidth * k });
+    o.setPositionByOrigin(new Point(r.x + r.w / 2, r.y + r.h / 2), 'center', 'center');
+    if (o instanceof Redact) o.block = Math.max(1, o.block * k);
+    o.setCoords();
+    return true;
+  }
+  const ends = o instanceof Arrow ? o.ends() : [c];
+  if (ends.some((p) => depth(op.m, p) <= 0)) return false;
+  const k = scaleOf(op.m, c);
+  const at = apply(op.m, c);
+  if (o instanceof Arrow) {
+    o.thick *= k;
+    o.setEnds(apply(op.m, ends[0]), apply(op.m, ends[1]));
+  } else if (o instanceof Path) {
+    util.applyTransformToObject(o, util.multiplyTransformMatrices([...localAffine(op.m, c)] as TMat2D, o.calcTransformMatrix()));
+  } else {
+    // 文字和贴纸保持原样，只换位置和大小
+    o.set({ scaleX: o.scaleX * k, scaleY: o.scaleY * k });
+    o.setPositionByOrigin(new Point(at.x, at.y), 'center', 'center');
+  }
+  o.setCoords();
+  return true;
+}
+
+function transformObject(o: FabricObject, op: Op): boolean {
+  if (isHom(op.m)) return warpObject(o, op);
+  const m: Affine = op.m;
   const k = Math.sqrt(op.sx * op.sy);
   if (o instanceof Arrow) {
     const [a, b] = o.ends();
     o.thick *= k;
-    o.setEnds(apply(op.m, a), apply(op.m, b));
-    return;
+    o.setEnds(apply(m, a), apply(m, b));
+    return true;
   }
+  /** 文字和贴纸不变形，也不变成镜像 */
+  const rigid = o instanceof IText || o instanceof Sticker;
   const uniform = Math.abs(op.sx - op.sy) < 1e-3 * op.sx;
-  if (!uniform && !(o instanceof IText)) {
-    util.applyTransformToObject(o, util.multiplyTransformMatrices([...op.m] as TMat2D, o.calcTransformMatrix()));
+  if (!uniform && !rigid) {
+    util.applyTransformToObject(o, util.multiplyTransformMatrices([...m] as TMat2D, o.calcTransformMatrix()));
     if (o.strokeUniform) o.set('strokeWidth', o.strokeWidth * k);
   } else {
-    const c = apply(op.m, o.getCenterPoint());
+    const c = apply(m, o.getCenterPoint());
     let angle = o.angle;
     if (op.flip) {
       angle = -angle;
-      // 文字只换位置，不变成镜像字；其他标注跟着画面翻
-      if (!(o instanceof IText)) {
-        const horizontal = op.m[0] < 0;
+      // 文字和贴纸只换位置，不变成镜像；其他标注跟着画面翻
+      if (!rigid) {
+        const horizontal = m[0] < 0;
         o.set(horizontal ? 'flipX' : 'flipY', !(horizontal ? o.flipX : o.flipY));
       }
     }
@@ -735,6 +910,7 @@ function transformObject(o: FabricObject, op: Op): void {
   }
   if (o instanceof Redact) o.block = Math.max(1, o.block * k);
   o.setCoords();
+  return true;
 }
 
 const isTouch = (e: TPointerEvent): boolean => 'touches' in e || ('pointerType' in e && e.pointerType === 'touch');
