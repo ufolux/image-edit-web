@@ -49,6 +49,8 @@ function begin(src: Source): boolean {
   // 旧草稿等新图真的改动了再覆盖
   sourceSaved = left = false;
   clearTimeout(draftTimer);
+  // 先切到编辑页再量画布大小，从多图页过来时两个页面不能同时占着位置
+  document.body.classList.remove('multi');
   document.body.classList.add('editing');
   stage.open(src);
   stage.setTool('select');

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { BLUE, GREEN, H, RED, W, close, drag, exportAs, makeImage, nearby, noErrors, settle, shot, start, tool } from './helpers';
+import { BLUE, GREEN, H, RED, W, close, drag, exportAs, fillsStage, makeImage, nearby, noErrors, settle, shot, start, tool } from './helpers';
 
 noErrors();
 
@@ -109,6 +109,7 @@ test('调整顺序后拼长图，接着编辑和导出', async ({ page }) => {
   await page.locator('#stitch-run').click();
   await expect(page.locator('body')).toHaveClass(/editing/);
   await settle(page);
+  await fillsStage(page);
   await shot(page, '22-stitched');
   const out = await exportAs(page);
   // 统一到最宽的 800：300×600 → 800×1600，接着 800×500

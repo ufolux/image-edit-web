@@ -170,6 +170,7 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 #cell-swap { padding-inline: 13px; }
 #cell-swap[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .cell-bar .danger { color: var(--danger); }
+.run-bar { display: grid; }
 .layouts { display: flex; flex-wrap: wrap; gap: 6px; }
 .layouts button { display: grid; place-items: center; width: 52px; height: 52px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--muted); }
 .layouts button:hover { border-color: var(--accent); }
@@ -253,13 +254,16 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .multi .panel section { gap: 14px; }
   .multi.collage { height: 100dvh; overflow: hidden; }
   .multi.collage .multi-list { flex: 1; gap: 8px; padding-block: 8px; }
-  .multi.collage .panel { flex: none; height: min(300px, 42dvh); padding-top: 10px; }
-  .multi.collage .panel section { gap: 12px; }
-  .multi.collage .panel section .field-name { display: block; }
+  .multi.collage .panel { flex: none; height: min(250px, 38dvh); padding-block: 10px 0; }
+  .multi.collage .panel, .multi.collage .panel section { gap: 10px; }
+  .multi.collage .panel section .field-name { display: block; margin-bottom: 4px; }
   .multi.collage .layouts { flex-wrap: nowrap; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
   .multi.collage .layouts button { flex: none; }
   /* 面板能滚动，完成按钮一直露在下面 */
-  #collage-run { position: sticky; bottom: 0; box-shadow: 0 0 0 6px var(--card); }
+  .multi.collage .run-bar { position: sticky; bottom: 0; z-index: 1; margin-inline: -12px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); background: var(--card); }
+  .multi.collage .top { min-height: 52px; padding-block: 4px; }
+  .multi.collage #multi-count { display: none; }
+  .multi.collage .multi-bar .ghost { min-height: 40px; padding-inline: 12px; font-size: 14px; }
   .cell-bar { min-height: 44px; }
   #cell-swap span { display: none; }
   .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }

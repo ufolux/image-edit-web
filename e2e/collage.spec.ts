@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BLUE, GREEN, RED, close, exportAs, makeImage, noErrors, settle, shot } from './helpers';
+import { BLUE, GREEN, RED, close, exportAs, fillsStage, makeImage, noErrors, settle, shot } from './helpers';
 
 noErrors();
 
@@ -36,6 +36,7 @@ async function finish(page: Page) {
   await page.locator('#collage-run').click();
   await expect(page.locator('body')).toHaveClass(/editing/);
   await settle(page);
+  await fillsStage(page);
   return exportAs(page);
 }
 
@@ -104,10 +105,14 @@ test('格子里的图片能移动、缩放到整张可见，背景露出来', as
   if ((await page.locator('.cell').nth(0).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press('Enter');
   await slide(page, '#cell-zoom', min0);
   const whole = await finish(page);
-  close(whole.px(10, 10), [17, 17, 17, 255], 6);
-  close(whole.px(10, 1190), [17, 17, 17, 255], 6);
-  close(whole.px(20, 430), RED, 12);
-  close(whole.px(580, 430), GREEN, 12);
+  // 左半边 1:2 的格子里放 800×500：宽占满，高度只占中间 31%，上下是背景
+  const at = (x: number, y: number) => whole.px(Math.round(whole.w * x), Math.round(whole.h * y));
+  expect([whole.w, whole.h]).toEqual([1600, 1600]);
+  close(at(0.01, 0.01), [17, 17, 17, 255]);
+  close(at(0.01, 0.99), [17, 17, 17, 255]);
+  close(at(0.02, 0.36), RED, 12);
+  close(at(0.48, 0.36), GREEN, 12);
+  close(at(0.02, 0.64), BLUE, 12);
 });
 
 test('换布局、比例、间距、圆角和渐变背景', async ({ page }) => {
@@ -174,6 +179,6 @@ test('一屏放得下：拼图和完成按钮都看得见', async ({ page }) => 
     expect(b.x + b.width, sel).toBeLessThanOrEqual(view.width + 1);
   }
   const b = (await page.locator('#board').boundingBox())!;
-  expect(b.height).toBeGreaterThan(200);
+  expect(b.height).toBeGreaterThan(220);
   await shot(page, '44-collage-9');
 });
