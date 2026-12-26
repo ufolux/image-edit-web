@@ -12,7 +12,7 @@ export const NO_SCAN: Scan = { mode: 'none', strength: 50 };
 /** 纸面亮度的小图，每格一组 r、g、b */
 export interface Paper { cols: number; rows: number; rgb: Float32Array }
 
-const LONG = 48;
+const LONG = 64;
 
 /** 估计纸面亮度。img 用长边 600 到 1000 的小图就够，预览和导出用同一份，结果才会一样。 */
 export function paperOf({ data, width, height }: Bitmap): Paper {
@@ -78,13 +78,13 @@ export function paperOf({ data, width, height }: Bitmap): Paper {
   let key: Float32Array<ArrayBuffer> = lum;
   [rgb, key] = pick(rgb, key, 1, true);
   [rgb, key] = pick(rgb, key, 1, false);
-  // 大块的深灰是图片，不是阴影：不把它提得比 2.6 倍还亮
+  // 大块的深灰是图片，不是阴影：不把它提得比 3.2 倍还亮
   for (let i = 0; i < key.length; i++) {
-    const least = top / 2.6;
+    const least = top / 3.2;
     if (key[i] < least) for (let ch = 0; ch < 3; ch++) rgb[i * 3 + ch] = Math.max(rgb[i * 3 + ch], least);
   }
   // 抹平格子之间的台阶
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 1; pass++) {
     const out = new Float32Array(rgb.length);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {

@@ -17,5 +17,5 @@ test('demo', async ({ page }) => {
   await open('e2e/photo.jpg');
   await tool(page, 'adjust'); await snap('5');
   await page.locator('[data-preset="sunset"]').click(); await snap('6');
-  await page.locator('[data-preset="film"]').click(); await page.locator('#vignette').fill('45'); await snap('7');
+  await page.locator('[data-preset="film"]').click(); await page.locator('#vignette').fill('45'); await page.locator('.editor .panel').evaluate((e) => { e.scrollTop = 0; }); await snap('7');
 });

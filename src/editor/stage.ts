@@ -295,7 +295,10 @@ export class Stage {
     const k = big.width / small.width;
     const fine = refineQuad(big, found.map((p) => ({ x: p.x * k, y: p.y * k })) as unknown as Quad, Math.ceil(k * 2.5));
     const { w, h } = this.geo;
-    return fine.map((p) => ({ x: Math.min(w, Math.max(0, (p.x * w) / big.width)), y: Math.min(h, Math.max(0, (p.y * h) / big.height)) })) as unknown as Quad;
+    const [cx, cy] = [fine.reduce((s, p) => s + p.x, 0) / 4, fine.reduce((s, p) => s + p.y, 0) / 4];
+    // 往里收一点点，拉正后边上不会带进一条桌面
+    const inset = (v: number, c: number, size: number, full: number) => Math.min(full, Math.max(0, ((v + (c - v) * 0.006) * full) / size));
+    return fine.map((p) => ({ x: inset(p.x, cx, big.width, w), y: inset(p.y, cy, big.height, h) })) as unknown as Quad;
   }
 
   /** 每次几何或扫描效果变了都会换一个新的，用来判断滤镜小图要不要重画。 */

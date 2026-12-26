@@ -99,6 +99,7 @@ output, .info, .meta, #multi-count { unicode-bidi: plaintext; }
 .steps [aria-pressed="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 15%); }
 .part { display: flex; flex-direction: column; gap: 14px; }
 .part > .field-name { margin-bottom: -8px; }
+#persp-apply { flex: 1 0 100%; }
 #f-mode .hint { margin-top: 10px; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; font-weight: 600; }
 .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -286,6 +287,7 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   #presets { display: flex; gap: 8px; padding-block: 4px; }
   #presets button { flex: 0 0 60px; }
   .part { gap: 10px; }
+  #persp-apply { flex: none; }
   .slider { grid-template-columns: 5em 1fr 3em; gap: 8px; }
   .slider input { grid-column: 2; grid-row: 1; }
   .slider output { grid-column: 3; grid-row: 1; text-align: end; }
