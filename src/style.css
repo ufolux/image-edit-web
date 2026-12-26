@@ -96,7 +96,7 @@ output, .info, .meta, #multi-count { unicode-bidi: plaintext; }
 .swatch-row { display: contents; }
 .swatch { width: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 50%; background: var(--c); }
 .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-#color, #frame-color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
+#color, #frame-color, #collage-color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
 textarea, select, input[type="number"], input[type="text"] { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); resize: vertical; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -111,7 +111,8 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 .props-head { display: flex; align-items: center; min-height: 44px; }
 
 /* 首页：草稿和多图入口 */
-#open-multi { display: flex; width: fit-content; max-width: 100%; margin: 14px auto 0; white-space: normal; }
+.more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.more .ghost { max-width: 100%; white-space: normal; }
 .brand .house { display: none; }
 .draft { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); text-align: start; }
 .draft img { width: 72px; height: 60px; object-fit: contain; border-radius: 8px; background: var(--stage); }
@@ -141,9 +142,40 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 .stackv { display: flex; flex-direction: column; gap: 14px; }
 .with-unit { display: flex; align-items: center; gap: 10px; }
 .with-unit .field-name { margin: 0; }
-.multi-panel input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.multi-panel #stitch-color { width: 48px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .status { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .status:empty { display: none; }
+
+/* 拼图：图片区固定在一屏里，边调边看 */
+.collage .multi-list { overflow: hidden; }
+.board-wrap { flex: 1; display: grid; place-items: center; min-height: 0; container-type: size; }
+.board { position: relative; direction: ltr; width: min(100cqw, calc(100cqh * var(--ratio, 1))); aspect-ratio: var(--ratio, 1); box-shadow: 0 0 0 1px var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+.board canvas { display: block; width: 100%; height: 100%; }
+.cell { position: absolute; padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.cell:focus-visible { outline-offset: -4px; }
+.cell[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4.5px #fff; }
+.cell.from { background: rgb(255 255 255 / .55); cursor: grabbing; }
+.cell.onto { background: color-mix(in srgb, #0f766e 45%, transparent); box-shadow: inset 0 0 0 4px #fff; }
+.bar { position: absolute; z-index: 1; display: grid; place-items: center; touch-action: none; }
+.bar.row { width: 24px; margin-left: -12px; cursor: col-resize; }
+.bar.col { height: 24px; margin-top: -12px; cursor: row-resize; }
+.bar::after { content: ''; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1.5px #0f766e; }
+.bar.row::after { width: 5px; height: min(30px, 60%); }
+.bar.col::after { width: min(30px, 60%); height: 5px; }
+.bar:hover::after, .bar.on::after { background: #0f766e; box-shadow: 0 0 0 1.5px #fff; }
+/* 高度固定，选中图片时上面的拼图不会跳 */
+.cell-bar { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+.cell-zoom { display: flex; flex: 1; align-items: center; gap: 10px; max-width: 320px; font-size: 14px; font-weight: 600; }
+.cell-zoom input { flex: 1; min-width: 60px; height: 32px; margin: 0; accent-color: var(--accent); }
+#cell-swap { padding-inline: 13px; }
+#cell-swap[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.cell-bar .danger { color: var(--danger); }
+.run-bar { display: grid; }
+.layouts { display: flex; flex-wrap: wrap; gap: 6px; }
+.layouts button { display: grid; place-items: center; width: 52px; height: 52px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--muted); }
+.layouts button:hover { border-color: var(--accent); }
+.layouts button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.layouts svg { width: 100%; height: 100%; fill: currentColor; }
 
 /* 裁剪框 */
 .crop-layer { position: absolute; inset: 0; overflow: hidden; z-index: 2; }
@@ -220,6 +252,20 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .multi-list { flex: 1 0 auto; }
   .multi .panel { height: auto; padding: 14px 12px max(16px, env(safe-area-inset-bottom)); }
   .multi .panel section { gap: 14px; }
+  .multi.collage { height: 100dvh; overflow: hidden; }
+  .multi.collage .multi-list { flex: 1; gap: 8px; padding-block: 8px; }
+  .multi.collage .panel { flex: none; height: min(250px, 38dvh); padding-block: 10px 0; }
+  .multi.collage .panel, .multi.collage .panel section { gap: 10px; }
+  .multi.collage .panel section .field-name { display: block; margin-bottom: 4px; }
+  .multi.collage .layouts { flex-wrap: nowrap; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
+  .multi.collage .layouts button { flex: none; }
+  /* 面板能滚动，完成按钮一直露在下面 */
+  .multi.collage .run-bar { position: sticky; bottom: 0; z-index: 1; margin-inline: -12px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); background: var(--card); }
+  .multi.collage .top { min-height: 52px; padding-block: 4px; }
+  .multi.collage #multi-count { display: none; }
+  .multi.collage .multi-bar .ghost { min-height: 40px; padding-inline: 12px; font-size: 14px; }
+  .cell-bar { min-height: 44px; }
+  #cell-swap span { display: none; }
   .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .draft { flex-wrap: wrap; }
   .draft .primary { flex: 1 0 100%; }

@@ -123,6 +123,12 @@ export async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `screenshots/${test.info().project.name}-${name}.png` });
 }
 
+/** 进编辑器后画布要铺满图片区，图片才会居中。 */
+export async function fillsStage(page: Page): Promise<void> {
+  const [a, b] = [(await page.locator('#stage').boundingBox())!, (await page.locator('#stage canvas').first().boundingBox())!];
+  expect(Math.abs(a.width - b.width) + Math.abs(a.height - b.height), '画布没有铺满').toBeLessThan(2);
+}
+
 /** 每个测试结束时检查页面有没有报错。 */
 export function noErrors(): void {
   test.afterEach(({ page }) => {

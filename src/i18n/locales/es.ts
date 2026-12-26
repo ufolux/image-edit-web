@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Enderezar fotos en ángulo',
   'landing.sticker': 'Stickers, números, logos',
   'landing.frame': 'Fondos para capturas',
+  'landing.collage': 'Collage con varias fotos',
 
   'tool.select': 'Mover',
   'tool.crop': 'Recortar',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'No se pudo abrir el borrador, así que se borró',
 
   'multi.batch': 'En lote',
+  'multi.collage': 'Collage',
   'multi.stitch': 'Unir',
   'multi.add': 'Añadir imágenes',
   'multi.clear': 'Quitar todas',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Unir y editar',
   'stitch.need': 'Añade al menos dos imágenes',
   'stitch.name': 'union',
+
+  'collage.layout': 'Diseño',
+  'collage.layout.n': 'Diseño {n}',
+  'collage.zoom': 'Zoom',
+  'collage.swap': 'Cambiar',
+  'collage.swapto': 'Toca otra imagen para intercambiarlas',
+  'collage.cell': 'Imagen {n}, muévela con las flechas',
+  'collage.bar': 'Separador, muévelo con las flechas',
+  'collage.hint': 'Arrastra los separadores para ajustar, arrastra una imagen sobre otra para intercambiarlas y toca una para ampliarla',
+  'collage.run': 'Crear y editar',
+  'collage.name': 'collage',
 } satisfies Messages;

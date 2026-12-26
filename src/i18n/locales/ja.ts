@@ -20,6 +20,7 @@ export default {
   'landing.persp': '斜めの写真を補正',
   'landing.sticker': 'スタンプ、番号、ロゴ',
   'landing.frame': 'スクリーンショットに背景',
+  'landing.collage': '複数の写真を 1 枚に',
 
   'tool.select': '移動',
   'tool.crop': '切り抜き',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': '下書きを開けなかったため、削除しました',
 
   'multi.batch': '一括処理',
+  'multi.collage': 'コラージュ',
   'multi.stitch': '連結',
   'multi.add': '画像を追加',
   'multi.clear': 'すべて消去',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': '連結して編集',
   'stitch.need': '2 枚以上の画像が必要です',
   'stitch.name': '連結画像',
+
+  'collage.layout': 'レイアウト',
+  'collage.layout.n': 'レイアウト {n}',
+  'collage.zoom': '拡大',
+  'collage.swap': '入れ替え',
+  'collage.swapto': '入れ替える画像をタップしてください',
+  'collage.cell': '画像 {n}、矢印キーで移動',
+  'collage.bar': '区切り線、矢印キーで移動',
+  'collage.hint': '区切り線をドラッグして大きさを調整、画像を別の枠へドラッグして入れ替え、タップで拡大できます',
+  'collage.run': '作成して編集',
+  'collage.name': 'コラージュ',
 } satisfies Messages;

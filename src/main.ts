@@ -87,7 +87,9 @@ function pick(input: Iterable<File> | null | undefined): void {
 const input = $<HTMLInputElement>('file');
 input.addEventListener('change', () => { pick(input.files); input.value = ''; });
 for (const id of ['drop', 'new', 'multi-add']) $(id).addEventListener('click', () => input.click());
-$('open-multi').addEventListener('click', () => void task(async () => { await loadMulti(); show('multi'); }));
+const openMulti = (mode: 'batch' | 'collage') => task(async () => { (await loadMulti()).setMode(mode); show('multi'); });
+$('open-multi').addEventListener('click', () => void openMulti('batch'));
+$('open-collage').addEventListener('click', () => void openMulti('collage'));
 $('home').addEventListener('click', () => {
   if (view === 'home') return;
   void (async () => {

@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Выпрямление снимков под углом',
   'landing.sticker': 'Стикеры, номера, логотипы',
   'landing.frame': 'Фон для скриншотов',
+  'landing.collage': 'Коллаж из нескольких фото',
 
   'tool.select': 'Сдвиг',
   'tool.crop': 'Обрезка',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'Черновик не открылся и был удалён',
 
   'multi.batch': 'Пакетно',
+  'multi.collage': 'Коллаж',
   'multi.stitch': 'Склеить',
   'multi.add': 'Добавить фото',
   'multi.clear': 'Очистить',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Склеить и править',
   'stitch.need': 'Добавьте хотя бы два изображения',
   'stitch.name': 'склейка',
+
+  'collage.layout': 'Макет',
+  'collage.layout.n': 'Макет {n}',
+  'collage.zoom': 'Масштаб',
+  'collage.swap': 'Поменять',
+  'collage.swapto': 'Нажмите другое фото, чтобы поменять их местами',
+  'collage.cell': 'Фото {n}, двигайте стрелками',
+  'collage.bar': 'Разделитель, двигайте стрелками',
+  'collage.hint': 'Тяните разделители, чтобы менять размер, перетащите фото на другое, чтобы поменять их, нажмите фото, чтобы изменить масштаб',
+  'collage.run': 'Создать и править',
+  'collage.name': 'коллаж',
 } satisfies Messages;

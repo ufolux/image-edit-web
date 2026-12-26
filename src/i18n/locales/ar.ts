@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'تقويم الصور المائلة',
   'landing.sticker': 'ملصقات وأرقام وشعارات',
   'landing.frame': 'خلفيات للقطات الشاشة',
+  'landing.collage': 'تجميع عدة صور في صورة',
 
   'tool.select': 'تحريك',
   'tool.crop': 'قص',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'تعذر فتح المسودة فحُذفت',
 
   'multi.batch': 'معالجة مجمّعة',
+  'multi.collage': 'تجميع',
   'multi.stitch': 'دمج',
   'multi.add': 'إضافة صور',
   'multi.clear': 'مسح الكل',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'دمج ثم تعديل',
   'stitch.need': 'أضف صورتين على الأقل',
   'stitch.name': 'مدمجة',
+
+  'collage.layout': 'التخطيط',
+  'collage.layout.n': 'التخطيط {n}',
+  'collage.zoom': 'التكبير',
+  'collage.swap': 'تبديل',
+  'collage.swapto': 'اضغط على صورة أخرى لتبديل مكانيهما',
+  'collage.cell': 'الصورة {n}، حرّكها بمفاتيح الأسهم',
+  'collage.bar': 'فاصل، حرّكه بمفاتيح الأسهم',
+  'collage.hint': 'اسحب الفواصل لتغيير الحجم، واسحب صورة فوق أخرى لتبديلهما، واضغط على صورة لتكبيرها',
+  'collage.run': 'إنشاء ثم تعديل',
+  'collage.name': 'تجميع',
 } satisfies Messages;

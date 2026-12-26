@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Redresser une photo de biais',
   'landing.sticker': 'Stickers, numéros, logos',
   'landing.frame': 'Fonds pour captures',
+  'landing.collage': 'Collage de plusieurs photos',
 
   'tool.select': 'Déplacer',
   'tool.crop': 'Recadrer',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'Ce brouillon n’a pas pu être ouvert et a été supprimé',
 
   'multi.batch': 'Par lot',
+  'multi.collage': 'Collage',
   'multi.stitch': 'Assembler',
   'multi.add': 'Ajouter des images',
   'multi.clear': 'Tout retirer',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Assembler et modifier',
   'stitch.need': 'Ajoutez au moins deux images',
   'stitch.name': 'assemblage',
+
+  'collage.layout': 'Disposition',
+  'collage.layout.n': 'Disposition {n}',
+  'collage.zoom': 'Zoom',
+  'collage.swap': 'Échanger',
+  'collage.swapto': 'Touchez une autre image pour les échanger',
+  'collage.cell': 'Image {n}, à déplacer avec les flèches',
+  'collage.bar': 'Séparateur, à déplacer avec les flèches',
+  'collage.hint': 'Faites glisser les séparateurs pour ajuster, une image sur une autre pour les échanger, touchez une image pour zoomer',
+  'collage.run': 'Créer et modifier',
+  'collage.name': 'collage',
 } satisfies Messages;

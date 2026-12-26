@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Corrigir fotos inclinadas',
   'landing.sticker': 'Figurinhas, números, logos',
   'landing.frame': 'Fundos para capturas',
+  'landing.collage': 'Colagem com várias fotos',
 
   'tool.select': 'Mover',
   'tool.crop': 'Recortar',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'Não foi possível abrir o rascunho, então ele foi apagado',
 
   'multi.batch': 'Em lote',
+  'multi.collage': 'Colagem',
   'multi.stitch': 'Juntar',
   'multi.add': 'Adicionar imagens',
   'multi.clear': 'Remover todas',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Juntar e editar',
   'stitch.need': 'Adicione pelo menos duas imagens',
   'stitch.name': 'juncao',
+
+  'collage.layout': 'Layout',
+  'collage.layout.n': 'Layout {n}',
+  'collage.zoom': 'Zoom',
+  'collage.swap': 'Trocar',
+  'collage.swapto': 'Toque em outra imagem para trocar',
+  'collage.cell': 'Imagem {n}, mova com as setas',
+  'collage.bar': 'Divisória, mova com as setas',
+  'collage.hint': 'Arraste as divisórias para ajustar, arraste uma imagem sobre outra para trocar e toque em uma para ampliar',
+  'collage.run': 'Criar e editar',
+  'collage.name': 'colagem',
 } satisfies Messages;
