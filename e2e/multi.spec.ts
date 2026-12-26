@@ -222,6 +222,8 @@ test('12 种语言的首页、编辑器和多图页都不溢出', async ({ page 
       if (['ar', 'de'].includes(code) && ['persp', 'adjust', 'sticker', 'frame'].includes(name)) { await settle(page); await shot(page, `31-${code}-${name}`); }
     }
     await page.locator('#home').click();
+    // 有改动时先存草稿再回首页，要等它走完
+    await expect(page.locator('body')).not.toHaveClass(/editing/);
     await page.locator('#file').setInputFiles([file('a.png'), file('b.png')]);
     await expect(page.locator('.shot .pic canvas')).toHaveCount(2);
     await page.locator('#mark').fill('x');

@@ -117,11 +117,11 @@ test('滤镜有小图、强度和暗角', async ({ page }) => {
   await settle(page);
   await expect(page.locator('#amount-row')).toBeVisible();
   await shot(page, '53-filter');
-  const full = (await exportAs(page)).px(700, 300);
+  const full = (await exportAs(page)).px(780, 490);
   expect(full[0] - full[2]).toBeGreaterThan(25);
   await tool(page, 'adjust');
   await slide(page, '#amount', 50);
-  const half = (await exportAs(page)).px(700, 300);
+  const half = (await exportAs(page)).px(780, 490);
   expect(half[2]).toBeGreaterThan(full[2] + 10);
   await tool(page, 'adjust');
   await slide(page, '#amount', 0);
