@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { NO_ADJUST, PRESETS, applyMatrix, colorMatrix, isIdentity } from '../src/core/adjust';
+import { NO_ADJUST, PRESETS, applyEffect, applyVignette, effectOf, isIdentity } from '../src/core/adjust';
 import { averageCells, blockFor, strengthOf } from '../src/core/mosaic';
 
 const run = (px: number[], a: Partial<typeof NO_ADJUST>) => {
   const src = new Uint8ClampedArray(px);
   const out = new Uint8ClampedArray(px.length);
-  applyMatrix(src, out, colorMatrix({ ...NO_ADJUST, ...a }));
+  applyEffect(src, out, effectOf({ ...NO_ADJUST, ...a }));
   return [...out];
 };
 
 describe('调色', () => {
   it('不调整时像素完全不变', () => {
-    expect(isIdentity(colorMatrix(NO_ADJUST))).toBe(true);
+    expect(isIdentity(effectOf(NO_ADJUST).mat)).toBe(true);
     expect(run([1, 2, 3, 4, 250, 251, 252, 253], {})).toEqual([1, 2, 3, 4, 250, 251, 252, 253]);
   });
   it('黑白滤镜和饱和度 -100 都得到灰色，透明度不变', () => {
@@ -38,6 +38,29 @@ describe('调色', () => {
         last = g;
       }
     }
+  });
+  it('滤镜强度从 0 到 100 逐渐变化，0 等于原图', () => {
+    for (const preset of PRESETS.slice(1)) {
+      const px = [180, 90, 60, 255];
+      const at = (amount: number) => run(px, { preset, amount });
+      expect(at(0)).toEqual(px);
+      const far = (o: number[]) => o.reduce((s, v, i) => s + Math.abs(v - px[i]), 0);
+      expect(far(at(100)), preset).toBeGreaterThan(10);
+      expect(far(at(50)), preset).toBeLessThan(far(at(100)));
+    }
+  });
+  it('暗角只压暗四周，分条处理和整张处理结果一样', () => {
+    const [w, h] = [40, 30];
+    const all = new Uint8ClampedArray(w * h * 4).fill(200);
+    applyVignette(all, w, w, h, 0, 80);
+    const px = (x: number, y: number) => all[(y * w + x) * 4];
+    expect(px(20, 15)).toBe(200);
+    expect(px(0, 0)).toBeLessThan(90);
+    expect(px(39, 29)).toBe(px(0, 0));
+    expect(all[3]).toBe(200);
+    const part = new Uint8ClampedArray(w * 10 * 4).fill(200);
+    applyVignette(part, w, w, h, 20, 80);
+    expect([...part]).toEqual([...all.subarray(20 * w * 4)]);
   });
 });
 

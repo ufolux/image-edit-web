@@ -47,12 +47,21 @@ export class QuadBox {
   label(): void { this.handles.forEach((b, i) => b.setAttribute('aria-label', t('persp.corner', { n: i + 1 }))); }
 
   show(): void { this.el.hidden = false; this.reset(); }
+  get shown(): boolean { return !this.el.hidden; }
   hide(): void { this.el.hidden = true; }
 
   reset(): void {
     const { w, h } = this.stage.geo;
     const [x, y] = [w * 0.1, h * 0.1];
     this.quad = [{ x, y }, { x: w - x, y }, { x: w - x, y: h - y }, { x, y: h - y }];
+    this.moved = false;
+    this.place();
+    this.onChange();
+  }
+
+  /** 直接放到找到的四个角上。 */
+  set(quad: Quad): void {
+    this.quad = quad;
     this.moved = false;
     this.place();
     this.onChange();

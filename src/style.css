@@ -88,6 +88,18 @@ output, .info, .meta, #multi-count { unicode-bidi: plaintext; }
 .chip { flex: none; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 14px; }
 .chip:hover { border-color: var(--accent); }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 10px 6px; }
+#presets button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+#presets canvas { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+#presets button:hover { color: var(--text); }
+#presets [aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+#presets [aria-pressed="true"] canvas { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); }
+.steps button { min-height: 40px; padding: 4px 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+.steps [aria-pressed="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 15%); }
+.part { display: flex; flex-direction: column; gap: 14px; }
+.part > .field-name { margin-bottom: -8px; }
+#persp-apply { flex: 1 0 100%; }
 #f-mode .hint { margin-top: 10px; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; font-weight: 600; }
 .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -272,6 +284,10 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   #new span { display: none; }
   #new { padding-inline: 12px; }
   .chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; }
+  #presets { display: flex; gap: 8px; padding-block: 4px; }
+  #presets button { flex: 0 0 60px; }
+  .part { gap: 10px; }
+  #persp-apply { flex: none; }
   .slider { grid-template-columns: 5em 1fr 3em; gap: 8px; }
   .slider input { grid-column: 2; grid-row: 1; }
   .slider output { grid-column: 3; grid-row: 1; text-align: end; }
