@@ -182,3 +182,23 @@ test('一屏放得下：拼图和完成按钮都看得见', async ({ page }) => 
   expect(b.height).toBeGreaterThan(220);
   await shot(page, '44-collage-9');
 });
+
+test('手机上双指缩放，单指移动', async ({ page }) => {
+  test.skip(test.info().project.name !== 'android', '只有安卓环境能模拟多指触摸');
+  await startCollage(page, 2);
+  const c = await mid(page, '.cell >> nth=1');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((dx, id) => ({ x: c.x + dx, y: c.y, id })) });
+  await touch('touchStart', -10);
+  await touch('touchStart', -10, 10);
+  for (let d = 12; d <= 20; d += 2) await touch('touchMove', -d, d);
+  await touch('touchEnd');
+  await settle(page);
+  await expect(page.locator('.cell').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  const z = Number(await page.locator('#cell-zoom').inputValue());
+  expect(z).toBeGreaterThan(170);
+  expect(z).toBeLessThan(230);
+  // 松手后还能正常点选和拖动
+  await page.locator('.cell').nth(0).tap();
+  await expect(page.locator('.cell').nth(0)).toHaveAttribute('aria-pressed', 'true');
+});
