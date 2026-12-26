@@ -58,7 +58,7 @@
         <li><svg class="ico" aria-hidden="true"><use href="#i-adjust"/></svg><span data-i18n="landing.adjust">调色和滤镜</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg><span data-i18n="landing.annotate">文字、箭头、画笔</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-redact"/></svg><span data-i18n="landing.redact">给隐私打码</span></li>
-        <li><svg class="ico" aria-hidden="true"><use href="#i-persp"/></svg><span data-i18n="landing.persp">拉正斜拍的文件</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-persp"/></svg><span data-i18n="landing.persp">自动找边，扫描文件</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-sticker"/></svg><span data-i18n="landing.sticker">贴纸、序号和 logo</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-frame"/></svg><span data-i18n="landing.frame">给截图加背景</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-collage"/></svg><span data-i18n="landing.collage">多张图拼成一张</span></li>
@@ -126,13 +126,22 @@
         </section>
 
         <section data-panel="persp" hidden>
-          <p class="hint" data-i18n="persp.hint"></p>
+          <div class="steps"><button type="button" data-scan-step="corners" aria-pressed="true" data-i18n="scan.corners"></button><button type="button" data-scan-step="look" aria-pressed="false" data-i18n="scan.look"></button></div>
+          <div class="part" id="scan-corners">
+          <p class="hint" id="scan-hint" role="status"></p>
           <span class="field-name" data-i18n="crop.ratio"></span>
           <div class="chips scroll"><button type="button" class="chip" data-quad-ratio="auto" aria-pressed="false" data-i18n="persp.auto"></button><button type="button" class="chip" data-quad-ratio="A4" aria-pressed="false">A4</button><button type="button" class="chip" data-quad-ratio="4:3" aria-pressed="false">4:3</button><button type="button" class="chip" data-quad-ratio="16:9" aria-pressed="false">16:9</button><button type="button" class="chip" data-quad-ratio="1:1" aria-pressed="false">1:1</button></div>
           <div class="actions">
             <output id="persp-size" class="muted"></output>
             <button type="button" class="ghost" id="persp-reset" data-i18n="crop.reset"></button>
+            <button type="button" class="ghost" id="scan-find" data-i18n="scan.find"></button>
             <button type="button" class="primary" id="persp-apply" data-i18n="persp.apply"></button>
+          </div>
+          </div>
+          <div class="part" id="scan-look" hidden>
+          <p class="hint" data-i18n="scan.lookhint"></p>
+          <div class="chips scroll" id="scan-modes"></div>
+          <label class="slider" id="scan-strength-row" hidden><span data-i18n="redact.strength"></span><output id="scan-strength-out" for="scan-strength">50</output><input type="range" id="scan-strength" min="0" max="100" value="50" /></label>
           </div>
         </section>
 
@@ -161,10 +170,12 @@
         <section data-panel="adjust" hidden>
           <span class="field-name" data-i18n="adjust.presets"></span>
           <div class="chips scroll" id="presets"></div>
+          <label class="slider" id="amount-row" hidden><span data-i18n="redact.strength"></span><output id="amount-out" for="amount">100</output><input type="range" id="amount" min="0" max="100" value="100" /></label>
           <label class="slider"><span data-i18n="adjust.brightness"></span><output id="brightness-out" for="brightness">0</output><input type="range" id="brightness" min="-100" max="100" value="0" /></label>
           <label class="slider"><span data-i18n="adjust.contrast"></span><output id="contrast-out" for="contrast">0</output><input type="range" id="contrast" min="-100" max="100" value="0" /></label>
           <label class="slider"><span data-i18n="adjust.saturation"></span><output id="saturation-out" for="saturation">0</output><input type="range" id="saturation" min="-100" max="100" value="0" /></label>
           <label class="slider"><span data-i18n="adjust.warmth"></span><output id="warmth-out" for="warmth">0</output><input type="range" id="warmth" min="-100" max="100" value="0" /></label>
+          <label class="slider"><span data-i18n="adjust.vignette"></span><output id="vignette-out" for="vignette">0</output><input type="range" id="vignette" min="0" max="100" value="0" /></label>
           <div class="actions"><button type="button" class="ghost" id="adjust-reset" data-i18n="adjust.reset"></button></div>
         </section>
 

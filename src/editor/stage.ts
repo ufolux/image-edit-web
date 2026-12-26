@@ -2,13 +2,15 @@ import {
   Canvas, FabricObject, IText, InteractiveFabricObject, Path, Point, Rect, util,
   type TMat2D, type TPointerEvent, type TPointerEventInfo,
 } from 'fabric';
-import { NO_ADJUST, applyMatrix, colorMatrix, type Adjust } from '../core/adjust';
+import { NO_ADJUST, applyEffect, applyVignette, effectOf, type Adjust } from '../core/adjust';
+import { detectQuad, refineQuad } from '../core/detect';
 import { frameBox, type Frame } from '../core/frame';
 import {
-  apply, applyOp, boundsAfter, depth, fitWithin, invert, isHom, localAffine, mul, scaleOf, startGeo, type Affine, type Geo, type Hom, type Op, type Pt,
+  apply, applyOp, boundsAfter, depth, fitWithin, invert, isHom, localAffine, mul, scaleOf, startGeo, type Affine, type Geo, type Hom, type Op, type Pt, type Quad,
 } from '../core/geometry';
 import { History } from '../core/history';
 import { averageCells, blockFor, strengthOf, type Cells } from '../core/mosaic';
+import { NO_SCAN, applyScan, paperOf, type Paper, type Scan } from '../core/scan';
 import { contrastColor, penPath } from '../core/shapes';
 import { warpRows } from '../core/warp';
 import { ctx2d, freeCanvas, makeCanvas } from '../io/canvas';
@@ -36,7 +38,7 @@ export interface Props {
   opacity: number;
 }
 
-export interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[]; frame?: Frame | null }
+export interface Snapshot { geo: Geo; adjust: Adjust; objects: Record<string, unknown>[]; frame?: Frame | null; scan?: Scan }
 
 InteractiveFabricObject.ownDefaults = {
   ...InteractiveFabricObject.ownDefaults,
@@ -69,6 +71,8 @@ export class Stage {
   source: Source | null = null;
   geo: Geo = startGeo(1, 1);
   adjust: Adjust = NO_ADJUST;
+  /** 文件扫描效果，在调色之前做 */
+  scan: Scan = NO_SCAN;
   /** 截图美化。null 为不加 */
   frame: Frame | null = null;
   tool: Tool = 'select';
@@ -87,7 +91,11 @@ export class Stage {
   private mips: HTMLCanvasElement[] = [];
   private view = makeCanvas(1, 1);
   private viewScale = 1;
+  /** 只做了几何变换的预览 */
+  private base: ImageData | null = null;
+  /** 再加上扫描效果。调色和打码都从这里算 */
   private raw: ImageData | null = null;
+  private paper: { geo: Geo; map: Paper } | null = null;
   private rawCells = new Map<number, Cells>();
   private cellImages = new Map<number, CellImage>();
   private drawing: { from: Pt; obj: FabricObject | null; pts: Pt[] } | null = null;
@@ -138,6 +146,8 @@ export class Stage {
     this.source = src;
     this.geo = startGeo(src.w, src.h);
     this.adjust = NO_ADJUST;
+    this.scan = NO_SCAN;
+    this.paper = null;
     this.frame = null;
     this.canvas.discardActiveObject();
     this.canvas.remove(...this.canvas.getObjects());
@@ -244,18 +254,72 @@ export class Stage {
     const { k } = fitWithin(this.geo.w, this.geo.h, pixels);
     const shot = this.renderGeo(this.geo, k, true);
     this.viewScale = shot.width / this.geo.w;
-    this.raw = ctx2d(shot, true).getImageData(0, 0, shot.width, shot.height);
+    this.base = ctx2d(shot, true).getImageData(0, 0, shot.width, shot.height);
     freeCanvas(this.view);
     this.view = shot;
+    this.rescan();
+  }
+
+  /** 某个几何状态的小图，长边不超过 long。 */
+  private sample(long: number): ImageData {
+    const c = this.renderGeo(this.geo, Math.min(1, long / Math.max(this.geo.w, this.geo.h)), true);
+    const data = ctx2d(c, true).getImageData(0, 0, c.width, c.height);
+    freeCanvas(c);
+    return data;
+  }
+
+  /** 纸面亮度。固定从长边 800 的小图估，预览和导出用同一份。 */
+  private get paperMap(): Paper {
+    if (this.paper?.geo !== this.geo) this.paper = { geo: this.geo, map: paperOf(this.sample(800)) };
+    return this.paper.map;
+  }
+
+  private rescan(): void {
+    if (!this.base) return;
+    this.raw = this.base;
+    if (this.scan.mode !== 'none') {
+      const { width, height } = this.base;
+      this.raw = new ImageData(new Uint8ClampedArray(this.base.data), width, height);
+      applyScan(this.raw.data, width, height, 0, this.paperMap, this.scan);
+    }
     this.rawCells.clear();
     this.recolor();
+  }
+
+  /** 找画面里的文件，返回图片坐标里的四个角。先在小图上找，再到大一点的图上对准。 */
+  detect(): Quad | null {
+    const small = this.sample(400);
+    const found = detectQuad(small);
+    if (!found) return null;
+    const big = this.sample(1200);
+    const k = big.width / small.width;
+    const fine = refineQuad(big, found.map((p) => ({ x: p.x * k, y: p.y * k })) as unknown as Quad, Math.ceil(k * 2.5));
+    const { w, h } = this.geo;
+    return fine.map((p) => ({ x: Math.min(w, Math.max(0, (p.x * w) / big.width)), y: Math.min(h, Math.max(0, (p.y * h) / big.height)) })) as unknown as Quad;
+  }
+
+  /** 每次几何或扫描效果变了都会换一个新的，用来判断滤镜小图要不要重画。 */
+  get look(): object | null { return this.raw; }
+  /** 滤镜小图用的底图：正中间一块，边长 size。 */
+  swatch(size: number): ImageData {
+    const { w, h } = this.geo;
+    const c = this.renderGeo(this.geo, Math.min(1, size / Math.min(w, h)), true);
+    const ctx = ctx2d(c, true);
+    const all = ctx.getImageData(0, 0, c.width, c.height);
+    if (this.scan.mode !== 'none') applyScan(all.data, c.width, c.height, 0, this.paperMap, this.scan);
+    ctx.putImageData(all, 0, 0);
+    const [cw, ch] = [Math.min(size, c.width), Math.min(size, c.height)];
+    const out = ctx.getImageData((c.width - cw) >> 1, (c.height - ch) >> 1, cw, ch);
+    freeCanvas(c);
+    return out;
   }
 
   private recolor(): void {
     if (!this.raw) return;
     const { width, height, data } = this.raw;
     const out = new ImageData(width, height);
-    applyMatrix(data, out.data, colorMatrix(this.adjust));
+    applyEffect(data, out.data, effectOf(this.adjust));
+    applyVignette(out.data, width, width, height, 0, this.adjust.vignette);
     ctx2d(this.view, true).putImageData(out, 0, 0);
     this.cellImages.forEach((c) => freeCanvas(c.image));
     this.cellImages.clear();
@@ -272,7 +336,8 @@ export class Stage {
       this.rawCells.set(block, raw);
     }
     const data = new ImageData(raw.cols, raw.rows);
-    applyMatrix(raw.data, data.data, colorMatrix(this.adjust));
+    applyEffect(raw.data, data.data, effectOf(this.adjust));
+    applyVignette(data.data, raw.cols, this.geo.w / block, this.geo.h / block, 0, this.adjust.vignette);
     const image = makeCanvas(raw.cols, raw.rows);
     ctx2d(image).putImageData(data, 0, 0);
     const made = { image, w: raw.cols * block, h: raw.rows * block };
@@ -300,7 +365,7 @@ export class Stage {
     ctx.restore();
   }
 
-  /** 按原尺寸重画一遍：几何 → 调色 → 美化 → 打码和标注。 */
+  /** 按原尺寸重画一遍：几何 → 扫描效果 → 调色 → 美化 → 打码和标注。 */
   renderFull(): HTMLCanvasElement {
     this.finishText();
     // 多选时对象坐标是相对选区的，要先换算回来；单选不用取消，导出后可以接着改
@@ -310,11 +375,14 @@ export class Stage {
     const { k } = fitWithin(box.w, box.h, MAX_PIXELS, MAX_SIDE);
     const out = this.renderGeo(this.geo, k, true);
     const ctx = ctx2d(out, true);
-    const m = colorMatrix(this.adjust);
+    const effect = effectOf(this.adjust);
+    const paper = this.scan.mode === 'none' ? null : this.paperMap;
     const strip = 256;
     for (let y = 0; y < out.height; y += strip) {
       const part = ctx.getImageData(0, y, out.width, Math.min(strip, out.height - y));
-      applyMatrix(part.data, part.data, m);
+      if (paper) applyScan(part.data, out.width, out.height, y, paper, this.scan);
+      applyEffect(part.data, part.data, effect);
+      applyVignette(part.data, out.width, out.width, out.height, y, this.adjust.vignette);
       ctx.putImageData(part, 0, y);
     }
     if (!this.frame) { this.paintObjects(ctx); return out; }
@@ -333,7 +401,7 @@ export class Stage {
 
   private snapshot(): Snapshot {
     // canvas.toObject 会把多选里的对象换算回画布坐标
-    return { geo: this.geo, adjust: { ...this.adjust }, objects: this.canvas.toObject().objects, frame: this.frame };
+    return { geo: this.geo, adjust: { ...this.adjust }, objects: this.canvas.toObject().objects, frame: this.frame, scan: this.scan };
   }
 
   commit(): void {
@@ -368,8 +436,12 @@ export class Stage {
     const before = JSON.stringify(this.box);
     this.geo = snap.geo;
     this.frame = snap.frame ?? null;
-    this.adjust = { ...snap.adjust };
-    if (moved) this.rebuild(); else this.recolor();
+    // 旧草稿里没有后来加的字段
+    this.adjust = { ...NO_ADJUST, ...snap.adjust };
+    const scan = snap.scan ?? NO_SCAN;
+    const rescan = scan.mode !== this.scan.mode || scan.strength !== this.scan.strength;
+    this.scan = scan;
+    if (moved) this.rebuild(); else if (rescan) this.rescan(); else this.recolor();
     this.canvas.add(...objects);
     this.updateTargets();
     if (before !== JSON.stringify(this.box)) this.fit(); else this.onView();
@@ -423,6 +495,13 @@ export class Stage {
     this.adjust = { ...this.adjust, ...patch };
     this.recolor();
     this.canvas.renderAll();
+  }
+
+  setScan(scan: Scan): void {
+    this.scan = scan;
+    this.rescan();
+    this.canvas.renderAll();
+    this.onChange();
   }
 
   /** 改截图美化。null 为去掉。 */

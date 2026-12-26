@@ -1,10 +1,11 @@
-import { NO_ADJUST, PRESETS, type Adjust, type Preset } from '../core/adjust';
+import { NO_ADJUST, PRESETS, applyEffect, effectOf, type Adjust } from '../core/adjust';
 import { formatBytes, formatFor, outputName, type Format } from '../core/format';
 import { GRADIENTS, START_FRAME, frameBox, type Frame } from '../core/frame';
-import { crop, flip, perspective, quadAspect, quadSize, resize, rotate90, straighten } from '../core/geometry';
+import { crop, flip, isHom, perspective, quadAspect, quadSize, resize, rotate90, straighten } from '../core/geometry';
+import { SCAN_MODES, type ScanMode } from '../core/scan';
 import { $, all, press, toast } from '../dom';
 import { onLang, t, translate, type Key } from '../i18n';
-import { freeCanvas } from '../io/canvas';
+import { ctx2d, freeCanvas, makeCanvas } from '../io/canvas';
 import { clearDraft, readExtra, saveExtra, saveSource, saveState, type DraftSource, type DraftState } from '../io/draft';
 import { canShare, download, encode, share } from '../io/export';
 import { MAX_PIXELS, MAX_SIDE } from '../io/limits';
@@ -150,7 +151,7 @@ function setTool(tool: Tool): void {
   if (stage.tool === 'crop' && tool !== 'crop') leaveCrop(false);
   if (tool !== 'persp') quadBox.hide();
   stage.setTool(tool);
-  if (tool === 'persp') quadBox.show();
+  if (tool === 'persp') enterScan();
   if (tool === 'sticker') void showStickers();
   if (tool === 'crop') enterCrop();
   if (tool === 'resize') syncResize();
@@ -249,7 +250,7 @@ function syncCrop(): void {
 cropBox.onChange = syncCrop;
 stage.onView = () => { cropBox.place(); quadBox.place(); $('zoom-out-label').textContent = `${Math.round(stage.zoom * 100)}%`; };
 
-// ---------- 透视 ----------
+// ---------- 扫描 ----------
 
 const QUAD_RATIOS: Record<string, number | null> = { auto: null, A4: Math.SQRT2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 };
 let quadRatio = 'auto';
@@ -264,14 +265,61 @@ function syncPersp(): void {
   const { w, h } = quadOut();
   $('persp-size').textContent = `${w} × ${h}`;
   press('[data-quad-ratio]', (b) => b.dataset.quadRatio === quadRatio);
+  press('[data-scan-step]', (b) => (b.dataset.scanStep === 'corners') === quadBox.shown);
+  $('scan-corners').hidden = !quadBox.shown;
+  $('scan-look').hidden = quadBox.shown;
+  $('scan-hint').textContent = t(quadBox.moved || found === null ? 'persp.hint' : found ? 'scan.found' : 'scan.missing');
+  press('[data-scan]', (b) => b.dataset.scan === stage.scan.mode);
+  $('scan-strength-row').hidden = stage.scan.mode === 'none';
+  num('scan-strength').value = String(stage.scan.strength);
+  $('scan-strength-out').textContent = String(stage.scan.strength);
 }
+/** 上一次自动找边有没有找到。null 是还没找过，或者用户点了重置 */
+let found: boolean | null = null;
+function findEdges(): void {
+  const quad = stage.detect();
+  found = !!quad;
+  if (quad) quadBox.set(quad); else quadBox.reset();
+}
+/** 第一步定四个角，第二步调效果。 */
+function scanStep(corners: boolean): void {
+  if (corners) { quadBox.show(); findEdges(); } else quadBox.hide();
+  syncPersp();
+}
+/** 已经拉正过或加过效果的，直接接着调效果。 */
+const enterScan = () => scanStep(!isHom(stage.geo.m) && stage.scan.mode === 'none');
 quadBox.onChange = syncPersp;
 all<HTMLButtonElement>('[data-quad-ratio]').forEach((b) => b.addEventListener('click', () => { quadRatio = b.dataset.quadRatio!; syncPersp(); }));
-$('persp-reset').addEventListener('click', () => quadBox.reset());
+$('persp-reset').addEventListener('click', () => { found = null; quadBox.reset(); });
+$('scan-find').addEventListener('click', findEdges);
+all<HTMLButtonElement>('[data-scan-step]').forEach((b) => b.addEventListener('click', () => scanStep(b.dataset.scanStep === 'corners')));
 $('persp-apply').addEventListener('click', () => {
   const { w, h } = quadOut();
   stage.transform(perspective(quadBox.quad, w, h));
-  setTool('select');
+  scanStep(false);
+});
+const scanBox = $('scan-modes');
+for (const mode of SCAN_MODES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.dataset.scan = mode;
+  b.dataset.i18n = mode === 'none' ? 'adjust.none' : `scan.${mode}`;
+  b.addEventListener('click', () => { stage.setScan({ ...stage.scan, mode: mode as ScanMode }); stage.commit(); });
+  scanBox.append(b);
+}
+translate(scanBox);
+let scanFrame = 0;
+num('scan-strength').addEventListener('input', () => {
+  const strength = Number(num('scan-strength').value);
+  $('scan-strength-out').textContent = String(strength);
+  cancelAnimationFrame(scanFrame);
+  scanFrame = requestAnimationFrame(() => stage.setScan({ ...stage.scan, strength }));
+});
+num('scan-strength').addEventListener('change', () => {
+  cancelAnimationFrame(scanFrame);
+  stage.setScan({ ...stage.scan, strength: Number(num('scan-strength').value) });
+  stage.commit();
 });
 
 // ---------- 贴纸 ----------
@@ -371,7 +419,7 @@ function syncFrame(): void {
 
 // ---------- 调色 ----------
 
-const SLIDERS = ['brightness', 'contrast', 'saturation', 'warmth'] as const;
+const SLIDERS = ['amount', 'brightness', 'contrast', 'saturation', 'warmth', 'vignette'] as const;
 let colorFrame = 0;
 function liveAdjust(patch: Partial<Adjust>): void {
   stage.adjust = { ...stage.adjust, ...patch };
@@ -383,14 +431,32 @@ for (const k of SLIDERS) {
   num(k).addEventListener('input', () => liveAdjust({ [k]: Number(num(k).value) }));
   num(k).addEventListener('change', () => stage.commit());
 }
+/** 滤镜小图的边长。屏幕上显示 64 像素宽，按两倍清晰度画 */
+const THUMB = 128;
+let thumbsOf: object | null = null;
+/** 每个滤镜先用当前图片画一张小图看效果。 */
+function drawThumbs(): void {
+  if (thumbsOf === stage.look) return;
+  thumbsOf = stage.look;
+  const src = stage.swatch(THUMB);
+  all<HTMLButtonElement>('[data-preset]').forEach((b) => {
+    const out = new ImageData(src.width, src.height);
+    applyEffect(src.data, out.data, effectOf({ ...NO_ADJUST, preset: b.dataset.preset as Adjust['preset'] }));
+    const c = b.querySelector('canvas')!;
+    c.width = src.width;
+    c.height = src.height;
+    ctx2d(c).putImageData(out, 0, 0);
+  });
+}
 const presetBox = $('presets');
 for (const p of PRESETS) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'chip';
   b.dataset.preset = p;
-  b.dataset.i18n = `adjust.${p}`;
-  b.addEventListener('click', () => { liveAdjust({ preset: p as Preset }); stage.commit(); });
+  const name = document.createElement('span');
+  name.dataset.i18n = `adjust.${p}`;
+  b.append(makeCanvas(THUMB, THUMB), name);
+  b.addEventListener('click', () => { liveAdjust({ preset: p, amount: 100 }); stage.commit(); });
   presetBox.append(b);
 }
 translate(presetBox);
@@ -401,7 +467,9 @@ function syncAdjust(): void {
     num(k).value = String(stage.adjust[k]);
     $(`${k}-out`).textContent = String(stage.adjust[k]);
   }
+  $('amount-row').hidden = stage.adjust.preset === 'none';
   press('[data-preset]', (b) => b.dataset.preset === stage.adjust.preset);
+  if (stage.tool === 'adjust' && stage.source) drawThumbs();
 }
 
 // ---------- 标注属性 ----------
@@ -532,9 +600,10 @@ $<HTMLFormElement>('resize-form').addEventListener('submit', (e) => {
 async function travel(go: () => Promise<void>): Promise<void> {
   const cropping = stage.tool === 'crop';
   if (cropping) leaveCrop(false);
+  const { geo } = stage;
   await go();
   if (cropping) enterCrop();
-  if (stage.tool === 'persp') quadBox.reset();
+  if (stage.tool === 'persp' && JSON.stringify(geo) !== JSON.stringify(stage.geo)) enterScan();
   if (stage.tool === 'resize') syncResize();
 }
 const undo = () => travel(() => stage.undo());
@@ -660,6 +729,7 @@ function sync(): void {
   syncAdjust();
   syncProps();
   syncFrame();
+  syncPersp();
 }
 stage.onChange = sync;
 onLang(() => { stage.layout(); labelFrame(); quadBox.label(); sync(); syncCrop(); checkSize(); });
