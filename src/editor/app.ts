@@ -1,19 +1,23 @@
 import { NO_ADJUST, PRESETS, type Adjust, type Preset } from '../core/adjust';
 import { formatBytes, formatFor, outputName, type Format } from '../core/format';
-import { crop, flip, resize, rotate90, straighten } from '../core/geometry';
+import { GRADIENTS, START_FRAME, frameBox, type Frame } from '../core/frame';
+import { crop, flip, perspective, quadAspect, quadSize, resize, rotate90, straighten } from '../core/geometry';
 import { $, all, press, toast } from '../dom';
 import { onLang, t, translate, type Key } from '../i18n';
 import { freeCanvas } from '../io/canvas';
-import { clearDraft, saveSource, saveState, type DraftSource, type DraftState } from '../io/draft';
+import { clearDraft, readExtra, saveExtra, saveSource, saveState, type DraftSource, type DraftState } from '../io/draft';
 import { canShare, download, encode, share } from '../io/export';
 import { MAX_PIXELS, MAX_SIDE } from '../io/limits';
 import { UserError, loadImage, type Source } from '../io/load';
+import { addUserImage, dropUserAssets, loadAssets, saveAssets, type SavedAsset } from './assets';
 import { CropBox } from './crop';
+import { QuadBox } from './quad';
 import { Stage, kindOf, type Kind, type PreviewBase, type Props, type Snapshot, type Tool } from './stage';
 
 const host = $('stage');
 const stage = new Stage(host, $<HTMLCanvasElement>('canvas'));
 const cropBox = new CropBox(host, stage);
+const quadBox = new QuadBox(host, stage);
 translate(host);
 
 const num = (id: string) => $<HTMLInputElement>(id);
@@ -39,6 +43,9 @@ export async function openSource(src: Source): Promise<boolean> {
 
 function begin(src: Source): boolean {
   leaveCrop(false);
+  quadBox.hide();
+  if (stage.source !== src) dropUserAssets();
+  extraSaved = '';
   // 旧草稿等新图真的改动了再覆盖
   sourceSaved = left = false;
   clearTimeout(draftTimer);
@@ -57,6 +64,8 @@ let left = false;
 let sourceSaved = false;
 let draftSaved = false;
 let draftTimer = 0;
+/** 已经存进草稿的用户图片 */
+let extraSaved = '';
 
 stage.onStep = () => {
   draftSaved = false;
@@ -82,6 +91,12 @@ async function saveDraft(): Promise<void> {
     const saved = await saveSource({ bytes: await blob.arrayBuffer(), name: src.name, type: blob.type, w: src.w, h: src.h });
     if (!saved || src !== stage.source) return;
     sourceSaved = true;
+    extraSaved = '';
+  }
+  const extra = stage.userAssets;
+  if (extra.join() !== extraSaved) {
+    if (!(await saveExtra(await saveAssets(extra))) || src !== stage.source) return;
+    extraSaved = extra.join();
   }
   draftSaved = !!(await saveState(state));
   // 存到一半时已经导出了，就不留草稿
@@ -92,8 +107,11 @@ export async function openDraft(d: DraftSource, state: DraftState): Promise<bool
   try {
     const src = await loadImage(new File([d.bytes], d.name, { type: d.type }));
     if (src.w !== d.w || src.h !== d.h) return false;
+    const extra = ((await readExtra()) ?? []) as SavedAsset[];
     begin(src);
     sourceSaved = draftSaved = true;
+    await loadAssets(extra);
+    extraSaved = extra.map((a) => a.id).join();
     await stage.restore(state.snapshot as Snapshot);
     exported = false;
     return true;
@@ -128,7 +146,10 @@ addEventListener('beforeunload', (e) => { if (document.body.classList.contains('
 
 function setTool(tool: Tool): void {
   if (stage.tool === 'crop' && tool !== 'crop') leaveCrop(false);
+  if (tool !== 'persp') quadBox.hide();
   stage.setTool(tool);
+  if (tool === 'persp') quadBox.show();
+  if (tool === 'sticker') void showStickers();
   if (tool === 'crop') enterCrop();
   if (tool === 'resize') syncResize();
 }
@@ -224,7 +245,127 @@ function syncCrop(): void {
   press('[data-ratio]', (b) => b.dataset.ratio === ratioKey);
 }
 cropBox.onChange = syncCrop;
-stage.onView = () => { cropBox.place(); $('zoom-out-label').textContent = `${Math.round(stage.zoom * 100)}%`; };
+stage.onView = () => { cropBox.place(); quadBox.place(); $('zoom-out-label').textContent = `${Math.round(stage.zoom * 100)}%`; };
+
+// ---------- 透视 ----------
+
+const QUAD_RATIOS: Record<string, number | null> = { auto: null, A4: Math.SQRT2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 };
+let quadRatio = 'auto';
+function quadOut(): { w: number; h: number } {
+  const auto = quadAspect(quadBox.quad, stage.lens, stage.lensLong);
+  const r = QUAD_RATIOS[quadRatio];
+  // 选了比例时，横放还是竖放按照片里的样子
+  return quadSize(quadBox.quad, r ? (auto >= 1 ? r : 1 / r) : auto, MAX_PIXELS, MAX_SIDE);
+}
+function syncPersp(): void {
+  if (stage.tool !== 'persp') return;
+  const { w, h } = quadOut();
+  $('persp-size').textContent = `${w} × ${h}`;
+  press('[data-quad-ratio]', (b) => b.dataset.quadRatio === quadRatio);
+}
+quadBox.onChange = syncPersp;
+all<HTMLButtonElement>('[data-quad-ratio]').forEach((b) => b.addEventListener('click', () => { quadRatio = b.dataset.quadRatio!; syncPersp(); }));
+$('persp-reset').addEventListener('click', () => quadBox.reset());
+$('persp-apply').addEventListener('click', () => {
+  const { w, h } = quadOut();
+  stage.transform(perspective(quadBox.quad, w, h));
+  setTool('select');
+});
+
+// ---------- 贴纸 ----------
+
+let stickersShown = false;
+async function showStickers(): Promise<void> {
+  if (stickersShown) return;
+  stickersShown = true;
+  try {
+    const { STICKERS, stickerSvg } = await import('./stickers');
+    $('stickers').replaceChildren(...STICKERS.map(([name, char]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.sticker = name;
+      b.setAttribute('aria-label', char);
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = `data:image/svg+xml,${encodeURIComponent(stickerSvg(name)!)}`;
+      b.append(img);
+      b.addEventListener('click', () => place(`emoji:${name}`));
+      return b;
+    }));
+  } catch (e) {
+    stickersShown = false;
+    console.error(e);
+    toast(t('msg.loadfail'), true);
+  }
+}
+const place = (asset: string): void => void stage.placeSticker(asset).catch((e) => { console.error(e); toast(t('msg.loadfail'), true); });
+
+export const wantsImage = (): boolean => stage.tool === 'sticker';
+export async function insertImage(file: File): Promise<void> {
+  try {
+    await stage.placeSticker(await addUserImage(file));
+  } catch (e) {
+    if (!(e instanceof UserError)) console.error(e);
+    toast(t(e instanceof UserError ? e.key : 'msg.decode'), true);
+  }
+}
+const stickerFile = num('sticker-file');
+$('sticker-image').addEventListener('click', () => stickerFile.click());
+stickerFile.addEventListener('change', () => {
+  const file = stickerFile.files?.[0];
+  stickerFile.value = '';
+  if (file) void insertImage(file);
+});
+$('sticker-number').addEventListener('click', () => place('num'));
+$('sticker-delete').addEventListener('click', () => stage.removeActive());
+
+// ---------- 截图美化 ----------
+
+const FRAME_RATIOS: Record<string, number | null> = { auto: null, '1:1': 1, '4:3': 4 / 3, '16:9': 16 / 9, '9:16': 9 / 16 };
+const frameBg = $('frame-bg');
+const gradients = Object.keys(GRADIENTS);
+for (const bg of ['none', ...gradients, '#ffffff', '#111111']) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = bg === 'none' ? 'swatch none' : 'swatch';
+  b.dataset.bg = bg;
+  if (bg !== 'none') b.style.setProperty('--c', GRADIENTS[bg] ? `linear-gradient(135deg, ${GRADIENTS[bg].join(', ')})` : bg);
+  b.addEventListener('click', () => { setFrame({ bg }); stage.commit(); });
+  frameBg.append(b);
+}
+function labelFrame(): void {
+  all<HTMLButtonElement>('[data-bg]').forEach((b) => {
+    const bg = b.dataset.bg!;
+    const i = gradients.indexOf(bg);
+    b.title = bg === 'none' ? t('frame.none') : i >= 0 ? t('frame.gradient', { n: i + 1 }) : bg;
+    b.setAttribute('aria-label', b.title);
+  });
+}
+labelFrame();
+/** 第一次改任何一项，就用默认样式把美化打开。 */
+const setFrame = (patch: Partial<Frame>): void => stage.setFrame({ ...(stage.frame ?? START_FRAME), ...patch });
+for (const k of ['pad', 'radius', 'shadow'] as const) {
+  num(`frame-${k}`).addEventListener('input', () => setFrame({ [k]: Number(num(`frame-${k}`).value) }));
+  num(`frame-${k}`).addEventListener('change', () => stage.commit());
+}
+num('frame-color').addEventListener('input', () => setFrame({ bg: num('frame-color').value }));
+num('frame-color').addEventListener('change', () => stage.commit());
+all<HTMLButtonElement>('[data-frame-ratio]').forEach((b) => b.addEventListener('click', () => {
+  setFrame({ ratio: FRAME_RATIOS[b.dataset.frameRatio!] });
+  stage.commit();
+}));
+$('frame-remove').addEventListener('click', () => { stage.setFrame(null); stage.commit(); });
+
+function syncFrame(): void {
+  const f = stage.frame;
+  press('[data-bg]', (b) => !!f && b.dataset.bg === f.bg);
+  press('[data-frame-ratio]', (b) => FRAME_RATIOS[b.dataset.frameRatio!] === (f?.ratio ?? null));
+  for (const k of ['pad', 'radius', 'shadow'] as const) num(`frame-${k}`).value = String(f?.[k] ?? 0);
+  if (f && /^#[0-9a-f]{6}$/i.test(f.bg)) num('frame-color').value = f.bg;
+  $<HTMLButtonElement>('frame-remove').disabled = !f;
+  const box = frameBox(stage.geo.w, stage.geo.h, f);
+  $('frame-size').textContent = `${box.w} × ${box.h}`;
+}
 
 // ---------- 调色 ----------
 
@@ -291,6 +432,7 @@ const bind = (id: string, make: (v: number) => Partial<Props>) => {
 bind('stroke', (stroke) => ({ stroke }));
 bind('font', (font) => ({ font }));
 bind('strength', (strength) => ({ strength }));
+bind('opacity', (opacity) => ({ opacity }));
 num('outline').addEventListener('change', () => { stage.setProps({ outline: num('outline').checked }); stage.commit(); });
 all<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
   stage.setProps({ mode: b.dataset.mode as Props['mode'] });
@@ -310,6 +452,8 @@ const FIELDS: Record<Kind, string[]> = {
   rect: ['f-color', 'f-stroke'],
   pen: ['f-color', 'f-stroke'],
   redact: ['f-mode'],
+  sticker: ['f-opacity'],
+  number: ['f-color', 'f-opacity'],
 };
 
 function syncProps(): void {
@@ -320,15 +464,18 @@ function syncProps(): void {
   if (kind === 'redact') show.add(p.mode === 'solid' ? 'f-color' : 'f-strength');
   all('[data-field]').forEach((el) => (el.hidden = !show.has(el.id)));
   const color = kind === 'redact' ? p.redactColor : p.color;
-  press('.swatch', (b) => b.dataset.color === color);
+  press('#swatches .swatch', (b) => b.dataset.color === color);
   if (/^#[0-9a-f]{6}$/i.test(color)) num('color').value = color;
   num('stroke').value = String(Math.round(p.stroke));
   num('font').value = String(Math.round(p.font));
   num('strength').value = String(p.strength);
+  num('opacity').value = String(p.opacity);
+  $('opacity-out').textContent = `${p.opacity}%`;
   num('outline').checked = p.outline;
   press('[data-mode]', (b) => b.dataset.mode === p.mode);
   if (document.activeElement !== textInput) textInput.value = stage.text;
   $('delete').hidden = !stage.active;
+  $<HTMLButtonElement>('sticker-delete').disabled = !stage.active;
   const hint = !stage.active && stage.tool in HINTS ? HINTS[stage.tool as keyof typeof HINTS] : null;
   $('hint').hidden = !hint;
   if (hint) $('hint').textContent = t(hint);
@@ -385,6 +532,7 @@ async function travel(go: () => Promise<void>): Promise<void> {
   if (cropping) leaveCrop(false);
   await go();
   if (cropping) enterCrop();
+  if (stage.tool === 'persp') quadBox.reset();
   if (stage.tool === 'resize') syncResize();
 }
 const undo = () => travel(() => stage.undo());
@@ -408,7 +556,7 @@ addEventListener('keydown', (e) => {
   else if (mod && key === 's') { e.preventDefault(); void openExport(); }
   else if (mod && key === '0') { e.preventDefault(); stage.fit(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { if (stage.active) { e.preventDefault(); stage.removeActive(); } }
-  else if (e.key === 'Escape') { if (stage.tool === 'crop') setTool('select'); else stage.deselect(); }
+  else if (e.key === 'Escape') { if (stage.tool === 'crop' || stage.tool === 'persp') setTool('select'); else stage.deselect(); }
 });
 
 // ---------- 导出 ----------
@@ -422,8 +570,9 @@ let job = 0;
 
 async function openExport(): Promise<void> {
   if (!stage.source) return;
-  if (stage.tool === 'crop') setTool('select');
-  format = formatFor(stage.source.type);
+  if (stage.tool === 'crop' || stage.tool === 'persp') setTool('select');
+  // 透明背景要用能存透明度的格式
+  format = stage.frame?.bg === 'none' ? 'png' : formatFor(stage.source.type);
   dialog.showModal();
   freeCanvas(full);
   full = null;
@@ -499,6 +648,7 @@ dialog.addEventListener('close', () => { job++; clearTimeout(wait); freeCanvas(f
 
 const PANEL: Record<Tool, string> = {
   select: 'props', text: 'props', arrow: 'props', rect: 'props', pen: 'props', redact: 'props', crop: 'crop', adjust: 'adjust', resize: 'resize',
+  persp: 'persp', sticker: 'sticker', frame: 'frame',
 };
 function sync(): void {
   press('[data-tool]', (b) => b.dataset.tool === stage.tool);
@@ -507,7 +657,8 @@ function sync(): void {
   $<HTMLButtonElement>('redo').disabled = !stage.canRedo;
   syncAdjust();
   syncProps();
+  syncFrame();
 }
 stage.onChange = sync;
-onLang(() => { sync(); syncCrop(); checkSize(); });
+onLang(() => { stage.layout(); labelFrame(); quadBox.label(); sync(); syncCrop(); checkSize(); });
 sync();

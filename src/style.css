@@ -23,7 +23,7 @@ button { cursor: pointer; }
 .sprite { position: absolute; }
 button.brand { padding: 8px; margin-inline-start: -8px; border: 0; border-radius: 10px; background: transparent; }
 button.brand:hover { background: var(--accent-soft); }
-#file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+input.file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 顶栏 */
@@ -42,7 +42,8 @@ button.brand:hover { background: var(--accent-soft); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
 .primary:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
 .ghost { background: var(--card); border: 1px solid var(--line); }
-.ghost:hover { border-color: var(--accent); color: var(--accent); }
+.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.ghost:disabled { opacity: .45; cursor: default; }
 .ghost.danger { color: var(--danger); }
 .ghost.danger:hover { border-color: var(--danger); }
 
@@ -56,7 +57,7 @@ button.brand:hover { background: var(--accent-soft); }
 .drop:hover, .dragging .drop { border-color: var(--accent); background: var(--accent-soft); }
 .privacy { display: inline-flex; align-items: center; gap: 6px; margin: 18px 0; padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
 .privacy .ico { width: 16px; height: 16px; }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 10px; margin: 6px 0 0; padding: 0; list-style: none; }
 .features li { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; color: var(--muted); font-size: 14px; }
 .features .ico { color: var(--accent); }
 
@@ -67,7 +68,7 @@ button.brand:hover { background: var(--accent-soft); }
 .editing .edit-only { display: inline-flex !important; }
 .editing .editor { display: grid !important; flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / 88px minmax(0, 1fr) 300px; }
 .tools { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; background: var(--card); border-inline-end: 1px solid var(--line); overflow: auto; }
-.tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 58px; padding: 6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; min-height: 54px; padding: 6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .tools button:hover { background: var(--bg); color: var(--text); }
 .tools button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .stage { position: relative; direction: ltr; min-width: 0; min-height: 0; overflow: hidden; background: var(--stage); touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -91,10 +92,11 @@ output, .info, .meta, #multi-count { unicode-bidi: plaintext; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; font-weight: 600; }
 .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
-.swatches, #swatches { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.swatch-row { display: contents; }
 .swatch { width: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 50%; background: var(--c); }
 .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-#color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
+#color, #frame-color { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
 textarea, select, input[type="number"], input[type="text"] { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); resize: vertical; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -156,6 +158,27 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 .crop-box .n { left: 50%; top: 0; cursor: ns-resize; } .crop-box .s { left: 50%; top: 100%; cursor: ns-resize; }
 .crop-box .w { left: 0; top: 50%; cursor: ew-resize; } .crop-box .e { left: 100%; top: 50%; cursor: ew-resize; }
 
+/* 透视的四个角 */
+.quad-layer { position: absolute; inset: 0; overflow: hidden; z-index: 2; pointer-events: none; }
+.quad-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.quad-layer .shade { fill: rgb(0 0 0 / .5); }
+.quad-layer .line { fill: none; stroke: #fff; stroke-width: 1.5; }
+.corner { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; cursor: move; touch-action: none; }
+/* 中间留空，看得见要对准的角 */
+.corner::after { content: ''; position: absolute; inset: 10px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #0f766e, inset 0 0 0 1.5px #0f766e; }
+
+/* 贴纸和美化 */
+.sticker-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.sticker-bar .ghost { padding-inline: 12px; }
+.sticker-bar .icon { margin-inline-start: auto; color: var(--danger); }
+/* 没选中时只隐藏，不腾出位置，下面的贴纸不会跳 */
+.sticker-bar .icon:disabled { visibility: hidden; }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
+.stickers button { display: grid; place-items: center; height: 48px; padding: 0; border: 0; border-radius: 10px; background: transparent; }
+.stickers button:hover { background: var(--accent-soft); }
+.stickers img { width: 32px; height: 32px; }
+.swatch.none { background: repeating-conic-gradient(#c9d1d2 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+
 /* 导出 */
 dialog { width: min(420px, calc(100vw - 24px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
@@ -183,10 +206,11 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .props-head { min-height: 40px; }
   .size-row .field-name { margin-bottom: 0; }
   .props-head .ghost { min-height: 40px; }
-  .swatches, #swatches { gap: 8px; }
+  .swatches { gap: 8px; }
   .swatch { width: 32px; height: 32px; }
   .tools { grid-row: 3; flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); gap: 0; border: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .tools button { flex: 1 0 auto; min-width: 40px; min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
+  .tools button { flex: 1 0 auto; /* 一屏放 8 个半，右边露出半个，看得出还能往后滑 */
+    min-width: max(40px, calc((100vw - 4px) / 8.5)); min-height: 52px; padding-inline: 3px; font-size: 11px; overflow-wrap: normal; }
   .editing .top { gap: 4px; min-height: 52px; padding-block: 4px; }
   .editing .brand span, .editing .brand .logo, .editing .lang, .editing .zoom { display: none !important; }
   .editing .brand .house { display: block; }

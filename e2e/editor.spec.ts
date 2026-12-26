@@ -9,7 +9,7 @@ test('首页不提前下载编辑器', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('h1')).toHaveText('改一张图，马上发出去');
   await page.waitForLoadState('networkidle');
-  expect(urls.filter((u) => /app-|webp_enc|heif|zip-/.test(u))).toEqual([]);
+  expect(urls.filter((u) => /app-|webp_enc|heif|zip-|stickers/.test(u))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, '1-home');
 });

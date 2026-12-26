@@ -175,7 +175,7 @@ test('意外刷新也不丢，草稿能删除，看别的图片不影响草稿',
 });
 
 test('12 种语言的首页、编辑器和多图页都不溢出', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const buffer = await (async () => { await page.goto('./'); return makeImage(page); })();
   const file = (name: string) => ({ name, mimeType: 'image/png', buffer });
   const problems: string[] = [];
@@ -203,10 +203,10 @@ test('12 种语言的首页、编辑器和多图页都不溢出', async ({ page 
     if (['ar', 'de'].includes(code)) await shot(page, `30-${code}-home`);
     await page.locator('#file').setInputFiles(file('a.png'));
     await expect(page.locator('body')).toHaveClass(/editing/);
-    for (const name of ['select', 'crop', 'adjust', 'redact', 'resize']) {
+    for (const name of ['select', 'crop', 'persp', 'adjust', 'sticker', 'redact', 'frame', 'resize']) {
       await page.locator(`[data-tool="${name}"]`).click();
       await check(code, name);
-      if (['ar', 'de', 'ru'].includes(code) && name === 'crop') { await settle(page); await shot(page, `31-${code}-crop`); }
+      if (['ar', 'de'].includes(code) && ['persp', 'sticker', 'frame'].includes(name)) { await settle(page); await shot(page, `31-${code}-${name}`); }
     }
     await page.locator('#home').click();
     await page.locator('#file').setInputFiles([file('a.png'), file('b.png')]);

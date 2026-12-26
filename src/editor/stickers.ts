@@ -1,0 +1,48 @@
+/** 内置贴纸：微软 Fluent Emoji 的平面版（MIT，许可见 stickers/LICENSE）。整组约 25 KB，打开贴纸面板时才下载。 */
+const files = import.meta.glob<string>('./stickers/*.svg', { eager: true, query: '?raw', import: 'default' });
+
+/** [文件名, 对应的表情字符]。字符给读屏软件用，它会按用户的语言念出来。 */
+export const STICKERS: readonly (readonly [string, string])[] = [
+  ['thumbs-up', '👍'],
+  ['thumbs-down', '👎'],
+  ['clapping-hands', '👏'],
+  ['folded-hands', '🙏'],
+  ['ok-hand', '👌'],
+  ['flexed-biceps', '💪'],
+  ['backhand-index-pointing-right', '👉'],
+  ['backhand-index-pointing-left', '👈'],
+  ['backhand-index-pointing-up', '👆'],
+  ['backhand-index-pointing-down', '👇'],
+  ['grinning-face', '😀'],
+  ['face-with-tears-of-joy', '😂'],
+  ['smiling-face-with-heart-eyes', '😍'],
+  ['partying-face', '🥳'],
+  ['smiling-face-with-sunglasses', '😎'],
+  ['thinking-face', '🤔'],
+  ['loudly-crying-face', '😭'],
+  ['face-screaming-in-fear', '😱'],
+  ['pouting-face', '😡'],
+  ['pleading-face', '🥺'],
+  ['red-heart', '❤️'],
+  ['star', '⭐'],
+  ['fire', '🔥'],
+  ['sparkles', '✨'],
+  ['party-popper', '🎉'],
+  ['hundred-points', '💯'],
+  ['light-bulb', '💡'],
+  ['pushpin', '📌'],
+  ['round-pushpin', '📍'],
+  ['bullseye', '🎯'],
+  ['check-mark-button', '✅'],
+  ['cross-mark', '❌'],
+  ['warning', '⚠️'],
+  ['red-question-mark', '❓'],
+  ['red-exclamation-mark', '❗'],
+  ['prohibited', '🚫'],
+  ['locked', '🔒'],
+  ['eyes', '👀'],
+  ['speech-balloon', '💬'],
+  ['rocket', '🚀'],
+];
+
+export const stickerSvg = (name: string): string | undefined => files[`./stickers/${name}.svg`];

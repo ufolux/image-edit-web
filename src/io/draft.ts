@@ -47,6 +47,9 @@ function queued<T>(work: () => Promise<T>): Promise<T | undefined> {
 
 export const saveSource = (s: DraftSource) => queued(async () => { await run('readwrite', (o) => o.put(s, 'source')); return true; });
 export const saveState = (s: DraftState) => queued(async () => { await run('readwrite', (o) => o.put(s, 'state')); return true; });
+/** 用户插入的图片，和编辑步骤分开存，不用每次都重写。 */
+export const saveExtra = (list: unknown[]) => queued(async () => { await run('readwrite', (o) => o.put(list, 'extra')); return true; });
+export const readExtra = () => queued(() => run<unknown[] | undefined>('readonly', (o) => o.get('extra')));
 export const clearDraft = () => queued(async () => { await run('readwrite', (o) => o.clear()); return true; });
 
 export const expired = (at: number, now = Date.now()): boolean => now - at > DRAFT_DAYS * 86_400_000 || at > now + 60_000;
