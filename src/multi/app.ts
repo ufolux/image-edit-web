@@ -1,3 +1,4 @@
+import { START_VIEW, type View } from '../core/collage';
 import { outputNames, planStitch, type MarkPos, type SizeMode, type StitchDir } from '../core/batch';
 import { formatBytes, type Format } from '../core/format';
 import { $, all, press, toast } from '../dom';
@@ -5,14 +6,17 @@ import { onLang, t } from '../i18n';
 import { ctx2d, freeCanvas, scaled } from '../io/canvas';
 import { download } from '../io/export';
 import { UserError, loadImage, type Source } from '../io/load';
+import * as collage from './collage';
 import { formatOf, processOne, stitch } from './process';
 
-interface Item { id: number; file: File; w: number; h: number; thumb: HTMLCanvasElement | null; error?: string; result?: { blob: Blob; w: number; h: number; format: Format } }
+interface Item { id: number; file: File; w: number; h: number; thumb: HTMLCanvasElement | null; view: View; error?: string; result?: { blob: Blob; w: number; h: number; format: Format } }
 
-const THUMB = 360;
+/** 缩略图长边。张数少时用大一点的，拼图预览更清楚；几十张时省内存 */
+const thumbSize = () => (items.length > 12 ? 360 : 900);
+type Mode = 'batch' | 'collage' | 'stitch';
 let items: Item[] = [];
 let nextId = 1;
-let mode: 'batch' | 'stitch' = 'batch';
+let mode: Mode = 'batch';
 let dir: StitchDir = 'v';
 let format: Format | 'keep' = 'keep';
 let busy = false;
@@ -26,7 +30,7 @@ const val = (id: string) => $<HTMLSelectElement>(id).value;
 
 let adding: Promise<void> = Promise.resolve();
 export function add(files: File[]): Promise<void> {
-  const fresh = files.map((file): Item => ({ id: nextId++, file, w: 0, h: 0, thumb: null }));
+  const fresh = files.map((file): Item => ({ id: nextId++, file, w: 0, h: 0, thumb: null, view: START_VIEW }));
   items.push(...fresh);
   render();
   // 一张一张解码，免得几十张大图同时占满内存
@@ -37,7 +41,7 @@ export function add(files: File[]): Promise<void> {
         const src = await loadImage(it.file);
         it.w = src.w;
         it.h = src.h;
-        const k = Math.min(1, THUMB / Math.max(src.w, src.h));
+        const k = Math.min(1, thumbSize() / Math.max(src.w, src.h));
         it.thumb = scaled(src.canvas, src.w * k, src.h * k);
         freeCanvas(src.canvas);
       } catch (e) {
@@ -55,6 +59,7 @@ export function clear(): void {
   render();
 }
 export const hasItems = (): boolean => items.length > 0;
+export function setMode(m: Mode): void { mode = m; render(); }
 
 const good = () => items.filter((i) => i.w && !i.error);
 const loading = () => items.some((i) => !i.w && !i.error);
@@ -113,10 +118,16 @@ function card(it: Item, i: number): HTMLElement {
   bar.append(
     icon('up', t('multi.up'), 'up', i === 0, () => move(i, -1)),
     icon('down', t('multi.down'), 'down', i === items.length - 1, () => move(i, 1)),
-    icon('trash', t('multi.remove'), 'remove', false, () => { freeCanvas(it.thumb); items = items.filter((x) => x !== it); render(); }),
+    icon('trash', t('multi.remove'), 'remove', false, () => drop(it)),
   );
   li.append(pic, name, meta, bar);
   return li;
+}
+
+function drop(it: Item): void {
+  freeCanvas(it.thumb);
+  items = items.filter((x) => x !== it);
+  render();
 }
 
 function render(): void {
@@ -146,6 +157,16 @@ function render(): void {
   if (!busy) {
     $('batch-status').textContent = all_ ? t('multi.done', { n: done, size: formatBytes(items.reduce((s, i) => s + (i.result?.blob.size ?? 0), 0)) }) : '';
   }
+  const board = mode === 'collage' && n >= 2 && !loading();
+  document.body.classList.toggle('collage', board);
+  // 拼图里直接看成品，不再列出每一张。打不开的用一行字说明
+  const bad = items.filter((i) => i.error && !i.w).length;
+  $('collage-bad').hidden = !board || !bad;
+  $('collage-bad').textContent = t('multi.failed', { n: bad });
+  list.hidden = board;
+  $<HTMLButtonElement>('collage-run').disabled = busy || !board;
+  $('collage-need').hidden = n >= 2 || loading();
+  collage.render(board);
   preview();
 }
 
@@ -218,17 +239,18 @@ $('batch-zip').addEventListener('click', async () => {
   toast(t('export.done'));
 });
 
-$('stitch-run').addEventListener('click', async () => {
+/** 拼好一张新图，交给编辑器。 */
+async function make(name: string, work: (ok: Item[]) => Promise<{ canvas: HTMLCanvasElement; scaled: boolean }>): Promise<void> {
   const ok = good();
   if (busy || ok.length < 2) return;
   busy = true;
   document.body.classList.add('loading');
   render();
   try {
-    const out = await stitch(ok.map((i) => i.file), ok, dir, Number(num('stitch-gap').value), num('stitch-color').value);
+    const out = await work(ok);
     // 全是照片时默认存 JPG，有截图时用 PNG 保清晰
     const type = ok.every((i) => formatOf(i.file, 'keep') === 'jpeg') ? 'image/jpeg' : 'image/png';
-    await onEdit({ canvas: out.canvas, w: out.canvas.width, h: out.canvas.height, name: `${t('stitch.name')}.png`, type, scaled: out.scaled });
+    await onEdit({ canvas: out.canvas, w: out.canvas.width, h: out.canvas.height, name: `${name}.png`, type, scaled: out.scaled });
   } catch (e) {
     console.error(e);
     toast(t('msg.exportfail'), true);
@@ -237,9 +259,23 @@ $('stitch-run').addEventListener('click', async () => {
     document.body.classList.remove('loading');
     render();
   }
+}
+$('stitch-run').addEventListener('click', () => void make(t('stitch.name'), (ok) =>
+  stitch(ok.map((i) => i.file), ok, dir, Number(num('stitch-gap').value), num('stitch-color').value)));
+$('collage-run').addEventListener('click', () => void make(t('collage.name'), async (ok) =>
+  ({ canvas: await collage.produce(async (i) => (await loadImage(ok[i].file)).canvas), scaled: false })));
+
+collage.setup({
+  pics: good,
+  swap: (a, b) => {
+    const [i, j] = [items.findIndex((x) => x.id === a.id), items.findIndex((x) => x.id === b.id)];
+    [items[i], items[j]] = [items[j], items[i]];
+    render();
+  },
+  remove: (p) => drop(items.find((x) => x.id === p.id)!),
 });
 
-all<HTMLButtonElement>('[data-multi]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.multi as typeof mode; render(); }));
+all<HTMLButtonElement>('[data-multi]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.multi as Mode); }));
 all<HTMLButtonElement>('[data-batch-format]').forEach((b) => b.addEventListener('click', () => { format = b.dataset.batchFormat as typeof format; stale(); }));
 all<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => { dir = b.dataset.dir as StitchDir; render(); }));
 $('batch-size').addEventListener('change', () => {
@@ -250,6 +286,6 @@ for (const id of ['batch-value', 'batch-quality', 'mark', 'mark-opacity']) num(i
 $('mark-pos').addEventListener('change', stale);
 for (const id of ['stitch-gap', 'stitch-color']) num(id).addEventListener('input', preview);
 $('multi-clear').addEventListener('click', clear);
-onLang(render);
+onLang(() => { collage.label(); render(); });
 render();
 

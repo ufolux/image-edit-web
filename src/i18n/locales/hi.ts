@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'तिरछी फ़ोटो सीधी करें',
   'landing.sticker': 'स्टिकर, नंबर, लोगो',
   'landing.frame': 'स्क्रीनशॉट के लिए बैकग्राउंड',
+  'landing.collage': 'कई फ़ोटो का कोलाज',
 
   'tool.select': 'हिलाएँ',
   'tool.crop': 'काटें',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'यह ड्राफ़्ट नहीं खुला, इसलिए हटा दिया गया',
 
   'multi.batch': 'एक साथ बदलें',
+  'multi.collage': 'कोलाज',
   'multi.stitch': 'जोड़ें',
   'multi.add': 'फ़ोटो जोड़ें',
   'multi.clear': 'सब हटाएँ',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'जोड़ें और एडिट करें',
   'stitch.need': 'कम से कम दो फ़ोटो जोड़ें',
   'stitch.name': 'joined',
+
+  'collage.layout': 'लेआउट',
+  'collage.layout.n': 'लेआउट {n}',
+  'collage.zoom': 'ज़ूम',
+  'collage.swap': 'अदला-बदली',
+  'collage.swapto': 'जगह बदलने के लिए दूसरी फ़ोटो पर टैप करें',
+  'collage.cell': 'फ़ोटो {n}, ऐरो बटन से खिसकाएँ',
+  'collage.bar': 'विभाजक, ऐरो बटन से खिसकाएँ',
+  'collage.hint': 'आकार बदलने के लिए विभाजक खींचें, जगह बदलने के लिए फ़ोटो को दूसरी पर खींचें, ज़ूम के लिए टैप करें',
+  'collage.run': 'बनाएँ और एडिट करें',
+  'collage.name': 'collage',
 } satisfies Messages;

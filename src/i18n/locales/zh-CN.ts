@@ -8,7 +8,7 @@ export default {
   'lang.label': '语言',
 
   'drop.title': '拖入图片，或点击选择',
-  'drop.hint': '支持 JPG、PNG、WebP、HEIC。截图可以直接粘贴，多选可以批量处理',
+  'drop.hint': '支持 JPG、PNG、WebP、HEIC。截图可以直接粘贴，多选可以拼图或批量处理',
 
   'landing.title': '改一张图，马上发出去',
   'landing.crop': '裁剪和拉直',
@@ -18,6 +18,7 @@ export default {
   'landing.persp': '拉正斜拍的文件',
   'landing.sticker': '贴纸、序号和 logo',
   'landing.frame': '给截图加背景',
+  'landing.collage': '多张图拼成一张',
 
   'tool.select': '移动',
   'tool.crop': '裁剪',
@@ -150,6 +151,7 @@ export default {
   'draft.lost': '这份草稿打不开，已经删除',
 
   'multi.batch': '批量处理',
+  'multi.collage': '拼图',
   'multi.stitch': '拼长图',
   'multi.add': '添加图片',
   'multi.clear': '清空',
@@ -189,4 +191,15 @@ export default {
   'stitch.run': '拼好并继续编辑',
   'stitch.need': '至少要两张图片',
   'stitch.name': '长图',
+
+  'collage.layout': '布局',
+  'collage.layout.n': '布局 {n}',
+  'collage.zoom': '缩放',
+  'collage.swap': '换位置',
+  'collage.swapto': '点另一张图片，和它换位置',
+  'collage.cell': '第 {n} 张图片，用方向键移动',
+  'collage.bar': '分隔线，用方向键移动',
+  'collage.hint': '拖分隔线调大小，拖图片到另一格换位置，点一下图片可以缩放',
+  'collage.run': '拼好并继续编辑',
+  'collage.name': '拼图',
 };

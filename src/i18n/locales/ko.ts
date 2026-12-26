@@ -20,6 +20,7 @@ export default {
   'landing.persp': '비스듬한 사진 펴기',
   'landing.sticker': '스티커, 번호, 로고',
   'landing.frame': '스크린샷 배경',
+  'landing.collage': '여러 사진을 한 장으로',
 
   'tool.select': '이동',
   'tool.crop': '자르기',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': '임시 저장을 열 수 없어 삭제했습니다',
 
   'multi.batch': '일괄 처리',
+  'multi.collage': '콜라주',
   'multi.stitch': '이어붙이기',
   'multi.add': '이미지 추가',
   'multi.clear': '모두 지우기',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': '이어붙이고 편집',
   'stitch.need': '이미지를 두 장 이상 추가하세요',
   'stitch.name': '이어붙인이미지',
+
+  'collage.layout': '레이아웃',
+  'collage.layout.n': '레이아웃 {n}',
+  'collage.zoom': '확대',
+  'collage.swap': '바꾸기',
+  'collage.swapto': '자리를 바꿀 다른 이미지를 누르세요',
+  'collage.cell': '이미지 {n}, 화살표 키로 이동',
+  'collage.bar': '구분선, 화살표 키로 이동',
+  'collage.hint': '구분선을 끌어 크기를 조절하고, 이미지를 다른 칸으로 끌어 자리를 바꾸고, 눌러서 확대하세요',
+  'collage.run': '만들고 편집',
+  'collage.name': '콜라주',
 } satisfies Messages;

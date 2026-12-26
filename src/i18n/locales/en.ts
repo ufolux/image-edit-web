@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Flatten angled photos',
   'landing.sticker': 'Stickers, numbers, logos',
   'landing.frame': 'Backdrops for screenshots',
+  'landing.collage': 'Collage several photos',
 
   'tool.select': 'Move',
   'tool.crop': 'Crop',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'This draft could not be opened, so it was deleted',
 
   'multi.batch': 'Batch edit',
+  'multi.collage': 'Collage',
   'multi.stitch': 'Stitch',
   'multi.add': 'Add images',
   'multi.clear': 'Clear all',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Stitch and edit',
   'stitch.need': 'Add at least two images',
   'stitch.name': 'stitched',
+
+  'collage.layout': 'Layout',
+  'collage.layout.n': 'Layout {n}',
+  'collage.zoom': 'Zoom',
+  'collage.swap': 'Swap',
+  'collage.swapto': 'Tap another image to swap places',
+  'collage.cell': 'Image {n}, use arrow keys to move',
+  'collage.bar': 'Divider, use arrow keys to move',
+  'collage.hint': 'Drag dividers to resize, drag an image onto another to swap, tap an image to zoom',
+  'collage.run': 'Create and edit',
+  'collage.name': 'collage',
 } satisfies Messages;

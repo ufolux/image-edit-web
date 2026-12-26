@@ -215,7 +215,12 @@ test('12 种语言的首页、编辑器和多图页都不溢出', async ({ page 
     await check(code, '批量');
     if (code === 'ar') await shot(page, '32-ar-multi');
     await page.locator('[data-multi="stitch"]').click();
+    await check(code, '拼长图');
+    await page.locator('[data-multi="collage"]').click();
     await check(code, '拼图');
+    await page.locator('.cell').first().click();
+    await check(code, '拼图选中');
+    if (['ar', 'de'].includes(code)) { await settle(page); await shot(page, `33-${code}-collage`); }
   }
   expect(problems).toEqual([]);
 });

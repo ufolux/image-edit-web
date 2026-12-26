@@ -20,6 +20,7 @@ export default {
   'landing.persp': 'Schräge Fotos entzerren',
   'landing.sticker': 'Sticker, Nummern, Logos',
   'landing.frame': 'Hintergrund für Screenshots',
+  'landing.collage': 'Collage aus mehreren Fotos',
 
   'tool.select': 'Bewegen',
   'tool.crop': 'Schnitt',
@@ -152,6 +153,7 @@ export default {
   'draft.lost': 'Der Entwurf ließ sich nicht öffnen und wurde gelöscht',
 
   'multi.batch': 'Stapel',
+  'multi.collage': 'Collage',
   'multi.stitch': 'Verbinden',
   'multi.add': 'Bilder hinzufügen',
   'multi.clear': 'Alle entfernen',
@@ -191,4 +193,15 @@ export default {
   'stitch.run': 'Verbinden und bearbeiten',
   'stitch.need': 'Mindestens zwei Bilder hinzufügen',
   'stitch.name': 'verbunden',
+
+  'collage.layout': 'Layout',
+  'collage.layout.n': 'Layout {n}',
+  'collage.zoom': 'Zoom',
+  'collage.swap': 'Tauschen',
+  'collage.swapto': 'Anderes Bild antippen, um zu tauschen',
+  'collage.cell': 'Bild {n}, mit Pfeiltasten verschieben',
+  'collage.bar': 'Trennlinie, mit Pfeiltasten verschieben',
+  'collage.hint': 'Trennlinien ziehen für die Größe, Bild auf ein anderes ziehen zum Tauschen, Bild antippen zum Zoomen',
+  'collage.run': 'Erstellen und bearbeiten',
+  'collage.name': 'collage',
 } satisfies Messages;
