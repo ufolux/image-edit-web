@@ -207,9 +207,23 @@ test('12 种语言的首页、编辑器和多图页都不溢出', async ({ page 
     for (const name of ['select', 'crop', 'persp', 'adjust', 'sticker', 'redact', 'frame', 'resize']) {
       await page.locator(`[data-tool="${name}"]`).click();
       await check(code, name);
-      if (['ar', 'de'].includes(code) && ['persp', 'sticker', 'frame'].includes(name)) { await settle(page); await shot(page, `31-${code}-${name}`); }
+      if (name === 'persp') {
+        await page.locator('[data-scan-step="look"]').click();
+        await page.locator('[data-scan="gray"]').click();
+        await check(code, '扫描效果');
+        if (['ar', 'de'].includes(code)) { await settle(page); await shot(page, `31-${code}-scan-look`); }
+      }
+      if (name === 'adjust') {
+        await page.locator('[data-preset="teal"]').click();
+        await check(code, '滤镜');
+        const cut = await page.locator('#presets span').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent));
+        problems.push(...cut.map((c) => `${code} 滤镜名 ${c} 溢出`));
+      }
+      if (['ar', 'de'].includes(code) && ['persp', 'adjust', 'sticker', 'frame'].includes(name)) { await settle(page); await shot(page, `31-${code}-${name}`); }
     }
     await page.locator('#home').click();
+    // 有改动时先存草稿再回首页，要等它走完
+    await expect(page.locator('body')).not.toHaveClass(/editing/);
     await page.locator('#file').setInputFiles([file('a.png'), file('b.png')]);
     await expect(page.locator('.shot .pic canvas')).toHaveCount(2);
     await page.locator('#mark').fill('x');

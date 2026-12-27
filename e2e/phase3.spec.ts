@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BLUE, GREEN, H, RED, W, at, close, drag, exportAs, nearby, noErrors, settle, shot, start, tool } from './helpers';
+import { BLUE, DOC, GREEN, H, RED, W, at, close, drag, exportAs, makeTilted, nearby, noErrors, settle, shot, start, tool } from './helpers';
 
 noErrors();
 
@@ -11,32 +11,6 @@ async function corner(page: Page, i: number, x: number, y: number): Promise<void
   await page.mouse.down();
   for (let k = 1; k <= 5; k++) await page.mouse.move(b.x + b.width / 2 + ((to.x - b.x - b.width / 2) * k) / 5, b.y + b.height / 2 + ((to.y - b.y - b.height / 2) * k) / 5);
   await page.mouse.up();
-}
-
-/** 一张斜着拍的“文件”：灰底上一个梯形，四块颜色按透视画出来。 */
-const DOC = [[200, 80], [600, 120], [700, 460], [80, 420]] as const;
-async function makeTilted(page: Page): Promise<Buffer> {
-  const b64 = await page.evaluate(([w, h, q]) => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const k = c.getContext('2d')!;
-    k.fillStyle = '#777'; k.fillRect(0, 0, w, h);
-    const poly = (color: string, p: number[][]) => { k.fillStyle = color; k.beginPath(); p.forEach(([x, y]) => k.lineTo(x, y)); k.fill(); };
-    const [a, b, d, e] = q.map((p) => [...p]);
-    // 对角线的交点就是文件的中心，过中心和灭点的线把它分成四块
-    const cross = (p: number[], r: number[], s: number[], t: number[]) => {
-      const n = (p[0] - r[0]) * (s[1] - t[1]) - (p[1] - r[1]) * (s[0] - t[0]);
-      const m1 = p[0] * r[1] - p[1] * r[0], m2 = s[0] * t[1] - s[1] * t[0];
-      return [(m1 * (s[0] - t[0]) - (p[0] - r[0]) * m2) / n, (m1 * (s[1] - t[1]) - (p[1] - r[1]) * m2) / n];
-    };
-    const mid = cross(a, d, b, e);
-    const vx = cross(a, b, e, d), vy = cross(a, e, b, d);
-    const top = cross(a, b, mid, vy), bottom = cross(e, d, mid, vy), left = cross(a, e, mid, vx), right = cross(b, d, mid, vx);
-    poly('#ff0000', [a, top, mid, left]); poly('#00ff00', [top, b, right, mid]);
-    poly('#0000ff', [left, mid, bottom, e]); poly('#ffff00', [mid, right, d, bottom]);
-    return c.toDataURL().split(',')[1];
-  }, [W, H, DOC as unknown as number[][]] as const);
-  return Buffer.from(b64, 'base64');
 }
 
 test('把斜拍的文件拉正，还能撤销', async ({ page }) => {

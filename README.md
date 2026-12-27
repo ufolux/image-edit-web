@@ -8,8 +8,8 @@
 | --- | --- |
 | 打开 | 拖入、粘贴截图或选择文件。支持 JPG、PNG、WebP、HEIC 和浏览器能解码的其他格式，照片按 EXIF 方向自动转正 |
 | 裁剪 | 自由或固定比例，左右转 90°、翻转、±30° 拉直（自动裁掉露白的角） |
-| 透视 | 拖四个角，把斜着拍的文件、屏幕拉正。可选 A4 等比例，标注和打码跟着走 |
-| 调色 | 5 种滤镜，亮度、对比度、饱和度、色温 |
+| 扫描 | 自动找到文件的四条边，拖角微调后拉正。可选 A4 等比例，标注和打码跟着走。扫描效果能去阴影、把纸变白，有彩色、灰度、黑白，强弱可调 |
+| 调色 | 13 种滤镜，用当前图片预览，强度可调。亮度、对比度、饱和度、色温、暗角 |
 | 标注 | 文字、箭头、方框、画笔。可再次选中，移动、改色或删除 |
 | 贴纸 | 40 个表情，会自动递增的序号，也能放自己的图片或 logo，可调不透明度 |
 | 打码 | 马赛克、模糊、纯色。导出时写进像素 |
@@ -27,10 +27,12 @@
 
 ## 架构
 
-- **按需加载**：首页约 15 KB（gzip）。编辑器和 [Fabric.js](https://fabricjs.com/)（MIT）约 105 KB，选图时才下载。贴纸是微软的 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT），整组约 28 KB，打开贴纸面板时才下载。WebP 编码器 [@jsquash/webp](https://github.com/jamsinclair/jSquash)（Apache-2.0）约 130 KB，只有 Safari 导出 WebP 时才下载。HEIC 解码器 [libheif](https://github.com/strukturag/libheif)（经 [libheif-js](https://github.com/catdad-experiments/libheif-js)，LGPL-3.0）约 530 KB，只有浏览器自己打不开 HEIC 时才下载，在后台线程里运行。ZIP 用 [fflate](https://github.com/101arrowz/fflate)（MIT）。
+- **按需加载**：首页约 15 KB（gzip）。编辑器和 [Fabric.js](https://fabricjs.com/)（MIT）约 110 KB，选图时才下载。贴纸是微软的 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT），整组约 28 KB，打开贴纸面板时才下载。WebP 编码器 [@jsquash/webp](https://github.com/jamsinclair/jSquash)（Apache-2.0）约 130 KB，只有 Safari 导出 WebP 时才下载。HEIC 解码器 [libheif](https://github.com/strukturag/libheif)（经 [libheif-js](https://github.com/catdad-experiments/libheif-js)，LGPL-3.0）约 530 KB，只有浏览器自己打不开 HEIC 时才下载，在后台线程里运行。ZIP 用 [fflate](https://github.com/101arrowz/fflate)（MIT）。
 - **不损失画质**：裁剪、旋转、拉直和缩放记成一个“原图到当前画面”的矩阵，每次都从原图重画一次。反复操作不会越改越糊，历史记录也几乎不占内存。
 - **预览和导出分开**：屏幕上用缩小的预览图，导出时按原尺寸重新计算。
 - **透视**：画布自己不会透视变换，所以矩阵扩成 3×3，按矩阵逐个像素从原图取样。之后的旋转、裁剪仍然合进同一个矩阵。打码框拉正后取外接范围，宁可多盖一点。
+- **自动找边**：把图缩到长边 400，沿明暗变化的方向投票找直线（霍夫变换），两两配成四边形，按四条边有多少落在真实边缘上打分，再到长边 1200 的图上对准。全部是自己写的计算，不用模型，也不用下载。
+- **扫描效果**：把页面分成小格，用每格最亮的部分估计“纸在这里有多亮”，再除掉它，阴影和发黄就没了。插图和彩色卡片不参与估计，颜色会保留。
 - **打码**：把画面切成格子，每格只留平均色，再把这张小图画进打码框。被遮住的细节不进入导出的文件。
 - **拼图**：布局是一棵横竖切分的树，拖分隔线只改相邻两块的份量。预览用缩略图，完成时按原图重画，成品大小按原图清晰度决定，长边最多 4096。
 - **草稿**：原图和编辑步骤存在浏览器的 IndexedDB。原图里可能有还没打码的内容，所以导出后就删，过了 3 天也会删。
@@ -38,10 +40,10 @@
 ```
 index.html           页面结构和图标
 src/main.ts          首页：选图、粘贴、语言、草稿，按需加载其他页面
-src/core/            纯计算：几何、透视、调色、打码、美化、拼图布局、历史，不依赖页面，有单元测试
+src/core/            纯计算：几何、透视、找边、扫描效果、调色、打码、美化、拼图布局、历史，不依赖页面，有单元测试
 src/io/              读图、HEIC、导出、草稿、画布大小限制
 src/editor/stage.ts  画布：显示、标注、手势、历史、按原尺寸渲染
-src/editor/crop.ts   裁剪框，quad.ts 是透视的四个角
+src/editor/crop.ts   裁剪框，quad.ts 是扫描的四个角
 src/editor/stickers/ 贴纸图形和许可
 src/editor/app.ts    工具栏、选项面板和导出窗口
 src/multi/           批量处理、拼图和拼长图
