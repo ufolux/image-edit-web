@@ -208,6 +208,7 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 .quad-layer .shade { fill: rgb(0 0 0 / .5); }
 .quad-layer .line { fill: none; stroke: #fff; stroke-width: 1.5; }
 .corner { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; cursor: move; touch-action: none; }
+.loupe { position: absolute; width: 128px; height: 128px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #0f766e, 0 6px 20px rgb(0 0 0 / .4); }
 /* 中间留空，看得见要对准的角 */
 .corner::after { content: ''; position: absolute; inset: 10px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #0f766e, inset 0 0 0 1.5px #0f766e; }
 

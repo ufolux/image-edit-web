@@ -1,5 +1,7 @@
 import { isConvex, type Pt, type Quad } from '../core/geometry';
+import { LOUPE, loupeAt, loupeScale } from '../core/loupe';
 import { t } from '../i18n';
+import { ctx2d } from '../io/canvas';
 import type { Stage } from './stage';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -13,6 +15,9 @@ export class QuadBox {
   private shade = document.createElementNS(NS, 'path');
   private line = document.createElementNS(NS, 'path');
   private handles: HTMLButtonElement[] = [];
+  private loupe = document.createElement('canvas');
+  /** 正在放大看的角。null 为不显示 */
+  private zoomed: number | null = null;
 
   constructor(host: HTMLElement, private stage: Stage) {
     this.el.className = 'quad-layer';
@@ -35,11 +40,18 @@ export class QuadBox {
         const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
         if (!d) return;
         e.preventDefault();
+        this.zoomed = i;
         this.put(i, { x: this.quad[i].x + d[0], y: this.quad[i].y + d[1] });
+        this.magnify();
       });
+      b.addEventListener('blur', () => this.unzoom());
       this.handles.push(b);
       this.el.append(b);
     }
+    this.loupe.className = 'loupe';
+    this.loupe.hidden = true;
+    this.loupe.setAttribute('aria-hidden', 'true');
+    this.el.append(this.loupe);
     host.append(this.el);
     this.label();
   }
@@ -48,7 +60,7 @@ export class QuadBox {
 
   show(): void { this.el.hidden = false; this.reset(); }
   get shown(): boolean { return !this.el.hidden; }
-  hide(): void { this.el.hidden = true; }
+  hide(): void { this.el.hidden = true; this.unzoom(); }
 
   reset(): void {
     const { w, h } = this.stage.geo;
@@ -91,6 +103,39 @@ export class QuadBox {
     const grid = [1 / 3, 2 / 3].map((k) => `M${mix(a, b, k)}L${mix(d, c, k)}M${mix(a, d, k)}L${mix(b, c, k)}`).join('');
     this.line.setAttribute('d', loop + grid);
     this.handles.forEach((el, i) => Object.assign(el.style, { left: `${at[i].x}px`, top: `${at[i].y}px` }));
+    this.magnify();
+  }
+
+  private unzoom(): void {
+    this.zoomed = null;
+    this.loupe.hidden = true;
+  }
+
+  /** 在手指旁边放大画出正在移动的角，还有连到两边的线。 */
+  private magnify(): void {
+    if (this.zoomed === null || this.el.hidden) return;
+    const { zoomed: i, quad, stage, loupe } = this;
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    const size = Math.round(LOUPE * dpr);
+    if (loupe.width !== size) loupe.width = loupe.height = size;
+    const c = quad[i];
+    const v = stage.canvas.viewportTransform;
+    const k = loupeScale(stage.zoom);
+    const ctx = ctx2d(loupe);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stage.paintAround(ctx, c, k, LOUPE);
+    const mid = LOUPE / 2;
+    ctx.beginPath();
+    for (const p of [quad[(i + 3) % 4], c, quad[(i + 1) % 4]]) ctx.lineTo(mid + (p.x - c.x) * k, mid + (p.y - c.y) * k);
+    ctx.lineJoin = 'round';
+    for (const [color, width] of [['#fff', 3], ['#0f766e', 1.5]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    const at = loupeAt({ x: c.x * v[0] + v[4], y: c.y * v[3] + v[5] }, this.el.clientWidth, this.el.clientHeight);
+    Object.assign(loupe.style, { left: `${at.x - mid}px`, top: `${at.y - mid}px` });
+    loupe.hidden = false;
   }
 
   private start(e: PointerEvent, i: number): void {
@@ -102,6 +147,9 @@ export class QuadBox {
     const begin = this.quad[i];
     const id = e.pointerId;
     el.setPointerCapture(id);
+    // 一按住就放大，不用先拖动
+    this.zoomed = i;
+    this.magnify();
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
       const z = this.stage.zoom;
@@ -109,6 +157,7 @@ export class QuadBox {
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
+      this.unzoom();
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
