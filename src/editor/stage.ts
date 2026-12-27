@@ -194,6 +194,16 @@ export class Stage {
     try { return work(); } finally { this.exporting = false; }
   }
 
+  /** 放大镜：把图片上 at 周围画满一块 size×size 的画布，k 是每个图片像素画多大。 */
+  paintAround(ctx: CanvasRenderingContext2D, at: Pt, k: number, size: number): void {
+    const { w, h } = this.geo;
+    const half = size / 2;
+    ctx.fillStyle = '#6b7678';
+    ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingEnabled = k * (w / this.view.width) < 4;
+    ctx.drawImage(this.view, half - at.x * k, half - at.y * k, w * k, h * k);
+  }
+
   /** 画图片本身，有美化时连背景、阴影和圆角一起。ctx 已经在图片坐标里。 */
   private paintImage(ctx: CanvasRenderingContext2D, image: HTMLCanvasElement): void {
     const { w, h } = this.geo;

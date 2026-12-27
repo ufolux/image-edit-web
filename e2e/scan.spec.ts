@@ -134,3 +134,41 @@ test('滤镜有小图、强度和暗角', async ({ page }) => {
   await page.locator('#adjust-reset').click();
   expect((await exportAs(page)).px(2, 2)).toEqual(RED);
 });
+
+test('拖角时出现放大镜，放开就收起，键盘移动也有', async ({ page }) => {
+  await page.goto('./');
+  await start(page, await makeTilted(page));
+  await tool(page, 'persp');
+  const loupe = page.locator('.loupe');
+  await expect(loupe).toBeHidden();
+  const stage = (await page.locator('#stage').boundingBox())!;
+  /** 放大镜里离中心 (dx, dy) 处的颜色，单位是半径 */
+  const look = (dx: number, dy: number) => loupe.evaluate((el, [dx, dy]) => {
+    const c = el as HTMLCanvasElement;
+    return [...c.getContext('2d')!.getImageData(Math.round((c.width / 2) * (1 + dx)), Math.round((c.height / 2) * (1 + dy)), 1, 1).data];
+  }, [dx, dy] as const);
+  for (const i of [0, 1, 2, 3]) {
+    const b = (await page.locator(`[data-corner="${i}"]`).boundingBox())!;
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(loupe).toBeVisible();
+    // 角的里面是文件的颜色，外面是灰色桌面
+    const inward = [[0.5, 0.5], [-0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]][i];
+    close(await look(inward[0], inward[1]), [RED, GREEN, [255, 255, 0, 255], BLUE][i], 10);
+    close(await look(-inward[0], -inward[1]), [119, 119, 119, 255], 10);
+    await page.mouse.move(x + 6, y + 6, { steps: 3 });
+    const at = (await loupe.boundingBox())!;
+    // 完整露在画面里，不盖住手指
+    expect(at.x >= stage.x && at.y >= stage.y && at.x + at.width <= stage.x + stage.width + 1 && at.y + at.height <= stage.y + stage.height + 1).toBe(true);
+    expect(Math.hypot(at.x + at.width / 2 - x - 6, at.y + at.height / 2 - y - 6)).toBeGreaterThan(at.width / 2 + 15);
+    if (i === 0) await shot(page, '55-loupe');
+    await page.mouse.up();
+    await expect(loupe).toBeHidden();
+  }
+  await page.locator('[data-corner="1"]').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(loupe).toBeVisible();
+  await page.locator('#persp-apply').click();
+  await expect(loupe).toBeHidden();
+});
