@@ -28,6 +28,6 @@ export async function look(photo: HTMLCanvasElement): Promise<{ faces: Face[]; h
   const up = ({ x, y }: { x: number; y: number }) => ({ x: x * sx, y: y * sy });
   return {
     faces: faces.map((f) => ({ ...f, x: f.x * sx, y: f.y * sy, w: f.w * sx, h: f.h * sy, pts: f.pts.map(up) as Face['pts'] })),
-    head: { ...h, crown: up(h.crown), chin: up(h.chin), eyes: up(h.eyes) },
+    head: { ...h, crown: up(h.crown), hair: up(h.hair), chin: up(h.chin), eyes: up(h.eyes) },
   };
 }

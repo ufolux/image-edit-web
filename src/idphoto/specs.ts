@@ -96,16 +96,16 @@ export const SPECS: readonly Spec[] = [
   },
   // ---------- 美国 ----------
   {
-    id: 'us-visa-online', region: 'US', doc: 'visa', way: 'online', mode: 'make', px: [600, 600], pxMax: [1200, 1200], head: [0.5, 0.69], bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no',
-    src: [`${STATE}/digital-image-requirements.html`, `${STATE}.html`],
+    id: 'us-visa-online', region: 'US', doc: 'visa', way: 'online', mode: 'make', px: [600, 600], pxMax: [1200, 1200], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no',
+    src: [`${STATE}/digital-image-requirements.html`, `${STATE}/photo-composition-template.html`],
   },
   {
-    id: 'us-visa-paper', region: 'US', doc: 'visa', way: 'paper', mode: 'make', mm: [50.8, 50.8], head: [0.5, 0.69], bg: 'offwhite', noEdit: true, glasses: 'no',
-    src: [`${STATE}.html`],
+    id: 'us-visa-paper', region: 'US', doc: 'visa', way: 'paper', mode: 'make', mm: [50.8, 50.8], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', noEdit: true, glasses: 'no',
+    src: [`${STATE}.html`, `${STATE}/photo-composition-template.html`],
   },
   {
-    id: 'us-dv', region: 'US', doc: 'dv', way: 'online', mode: 'make', px: [600, 600], head: [0.5, 0.69], bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no', notes: ['idn.dv'],
-    src: [`${STATE}.html`, 'https://travel.state.gov/content/dam/visas/Diversity-Visa/DV-Instructions-Translations/DV-2026-Instructions-Translations/DV%202026%20Plain%20Language%20Instructions%20and%20FAQs.pdf'],
+    id: 'us-dv', region: 'US', doc: 'dv', way: 'online', mode: 'make', px: [600, 600], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no', notes: ['idn.dv'],
+    src: [`${STATE}/photo-composition-template.html`, 'https://travel.state.gov/content/dam/visas/Diversity-Visa/DV-Instructions-Translations/DV-2026-Instructions-Translations/DV%202026%20Plain%20Language%20Instructions%20and%20FAQs.pdf'],
   },
   {
     id: 'us-passport-paper', region: 'US', doc: 'passport', way: 'paper', mode: 'make', mm: [50.8, 50.8], head: mmRange(25.4, 35, 50.8), bg: 'offwhite', noEdit: true, glasses: 'no',
@@ -225,7 +225,7 @@ export const SPECS: readonly Spec[] = [
     src: ['https://indianvisaonline.gov.in/evisa/'],
   },
   {
-    id: 'in-visa', region: 'IN', doc: 'visa', way: 'online', mode: 'make', px: [350, 350], pxMax: [1000, 1000], head: [0.5, 0.7], eyes: [0.6, 0.7], bg: 'light', kb: [10, 300],
+    id: 'in-visa', region: 'IN', doc: 'visa', way: 'online', mode: 'make', px: [350, 350], pxMax: [1000, 1000], head: [0.5, 0.7], eyes: [0.6, 0.7], hair: true, bg: 'light', kb: [10, 300],
     src: ['https://indianvisaonline.gov.in/visa/VSS_IMAGE.pdf', 'https://www.eoibucharest.gov.in/docs/Photo%20Requirements%20for%20Visa.pdf'],
   },
 ];

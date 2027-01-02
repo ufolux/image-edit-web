@@ -5,6 +5,8 @@ import type { Pt } from './geometry';
 export interface Head {
   /** 头骨最高处（不算蓬起的头发）和下巴尖，都在脸的中线上 */
   crown: Pt;
+  /** 头发最高处。有的国家量头高时从这里算起 */
+  hair: Pt;
   chin: Pt;
   eyes: Pt;
   /** 头歪了多少度，顺时针为正 */
@@ -34,14 +36,17 @@ export function measureHead(f: Face, img?: Pixels): Head {
   // 常见的脸部比例：下巴在两眼下方约 1.66 个“眼到嘴”，头顶在上方约 1.7 个
   const chin = along(drop * 1.66);
   let up = drop * 1.7;
-  const top = img && hairTop(img, eyes, gap, up * 1.5);
+  const tops = img && hairTop(img, eyes, gap, drop * 3.6);
+  const top = tops?.mid;
   // 头发顶比推算的头顶还低，说明推算高了；头发高出来很多，是发型，头骨顶仍按推算的
   if (top !== undefined) up = Math.min(up, Math.max(drop * 1.25, eyes.y - top));
-  return { crown: along(-up), chin, eyes, roll, turn };
+  // 背景太花看不出发顶时，按普通头发的厚度估
+  const hair = Math.max(up, tops ? eyes.y - tops.high : up * 1.08);
+  return { crown: along(-up), hair: along(-hair), chin, eyes, roll, turn };
 }
 
 /** 从上往下看脸上方那几列，第一处和背景明显不同的地方就是头发顶。背景太花时不给结果。 */
-export function hairTop(img: Pixels, eyes: Pt, gap: number, reach: number): number | undefined {
+export function hairTop(img: Pixels, eyes: Pt, gap: number, reach: number): { mid: number; high: number } | undefined {
   const { data, width, height } = img;
   const at = (x: number, y: number) => { const i = (y * width + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
   const from = Math.max(0, Math.round(eyes.y - reach));
@@ -59,5 +64,5 @@ export function hairTop(img: Pixels, eyes: Pt, gap: number, reach: number): numb
   if (tops.length < 7) return undefined;
   tops.sort((a, b) => a - b);
   // 各列差得太多，多半碰到了背景里的东西
-  return tops[tops.length - 2] - tops[1] > gap * 0.5 ? undefined : tops[tops.length >> 1];
+  return tops[tops.length - 2] - tops[1] > gap * 0.5 ? undefined : { mid: tops[tops.length >> 1], high: tops[1] };
 }

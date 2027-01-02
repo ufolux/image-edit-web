@@ -175,6 +175,15 @@ describe('找脸', () => {
     expect(h.turn).toBeCloseTo(0);
     expect(h.chin.y).toBeCloseTo(199.6);
     expect(h.crown.y).toBeCloseTo(-2);
+    // 看不到照片时，头发顶按普通厚度估，只会比头骨顶高
+    expect(h.hair.y).toBeLessThan(h.crown.y);
+    // 蓬松的头发：头骨顶不变，头发顶找到发型最高处
+    const w = 200;
+    const data = new Uint8ClampedArray(w * 260 * 4).fill(240);
+    for (let y = 0; y < 260; y++) for (let x = 0; x < w; x++) if (Math.hypot(x - 100, y - 110) < 90) data.set([30, 24, 20, 255], (y * w + x) * 4);
+    const tall = measureHead({ ...(face as object), pts: [{ x: 80, y: 110 }, { x: 120, y: 110 }, { x: 100, y: 130 }, { x: 86, y: 148 }, { x: 114, y: 148 }] } as never, { data, width: w, height: 260 });
+    expect(tall.crown.y).toBeCloseTo(110 - 38 * 1.7);
+    expect(Math.abs(tall.hair.y - 20)).toBeLessThan(3);
     const side = measureHead({ ...(face as object), pts: [{ x: 70, y: 100 }, { x: 130, y: 110 }, { x: 118, y: 130 }, { x: 78, y: 160 }, { x: 122, y: 160 }] } as never);
     expect(side.roll).toBeGreaterThan(9);
     expect(side.turn).toBeGreaterThan(0.5);

@@ -203,9 +203,9 @@ export function lightRatio({ data, width, height }: Pixels, pts: Face['pts']): n
   return Math.max(a, b) / Math.min(a, b);
 }
 
-/** 找到的脸在图里的标记线。 */
-export function marksFrom(h: Head, w: number, ht: number, deg: number): Marks {
-  const [crown, chin, eyes] = [h.crown, h.chin, h.eyes].map((p) => turn(p, w, ht, deg));
+/** 找到的脸在图里的标记线。hair 为真时“头顶”按头发最高处算。 */
+export function marksFrom(h: Head, w: number, ht: number, deg: number, hair = false): Marks {
+  const [crown, chin, eyes] = [hair ? h.hair : h.crown, h.chin, h.eyes].map((p) => turn(p, w, ht, deg));
   return { crown: crown.y, chin: chin.y, mid: (eyes.x + chin.x) / 2, eyes: eyes.y };
 }
 

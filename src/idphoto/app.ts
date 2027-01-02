@@ -54,6 +54,11 @@ function fillSelects(): void {
 }
 
 function choose(s: Spec): void {
+  // 有的国家头顶算到头发，换过去时把线跟着挪，用户拖过的量保留
+  if (head && stage.photo && !!s.hair !== !!spec.hair) {
+    const by = hairTopY(head) - marksFrom(head, stage.photo.width, stage.photo.height, stage.deg).crown;
+    stage.marks.crown += s.hair ? by : -by;
+  }
   spec = s;
   try { localStorage.setItem(STORE, s.id); } catch { /* 存不了不影响使用 */ }
   fillSelects();
@@ -142,7 +147,7 @@ async function find(no = turnNo): Promise<void> {
     if (no !== turnNo) return;
     faces = got.faces;
     head = got.head;
-    if (head) stage.marks = marksFrom(head, photo.width, photo.height, stage.deg);
+    if (head) stage.marks = marksFrom(head, photo.width, photo.height, stage.deg, spec.hair);
   } catch (e) {
     // 没下载成功也能用，只是要自己拖线
     console.error(e);
@@ -183,6 +188,8 @@ function render(): void {
   if (upload) renderUpload();
 }
 
+/** 头发最高处，转正后的坐标 */
+const hairTopY = (h: Head) => marksFrom(h, stage.photo!.width, stage.photo!.height, stage.deg, true).crown;
 const value = () => measure(stage.frame, stage.marks);
 const roll = () => (head ? head.roll + stage.deg : 0);
 
@@ -229,7 +236,9 @@ function checks(px: ImageData): Check[] {
   const c = stage.render(Math.round((wide.w / wide.h) * 320), 320, wide);
   const around = background(ctx2d(c, true).getImageData(0, 0, c.width, c.height), (f.y - y0 + (v.top + v.head * 0.45) * f.h) / wide.h);
   freeCanvas(c);
-  if (hairFills(px, v.top, around.rgb)) { add('warn', 'id.c.hair'); bg = around; }
+  const fills = hairFills(px, v.top, around.rgb);
+  if (fills) bg = around;
+  if (fills || (head && hairTopY(head) < f.y - f.h * 0.01)) add('warn', 'id.c.hair');
   if (spec.bg) {
     const look = bgColor(bg.rgb, spec.bg);
     add(look === 'bad' ? 'warn' : look, look === 'ok' ? 'id.c.bg' : look === 'warn' ? 'id.c.bgdull' : 'id.c.bgbad', { r: bgName() });
