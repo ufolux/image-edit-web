@@ -189,6 +189,58 @@ textarea, select, input[type="number"], input[type="text"] { width: 100%; paddin
 .layouts button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .layouts svg { width: 100%; height: 100%; fill: currentColor; }
 
+/* 证件照 */
+.id-view { display: none; }
+.idphoto .landing { display: none; }
+.idphoto { height: 100dvh; overflow: hidden; }
+.idphoto .id-view { flex: 1; display: grid; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 380px; }
+.id-area { display: grid; min-width: 0; min-height: 0; }
+.id-area .drop { align-self: center; justify-self: center; width: min(640px, calc(100% - 32px)); }
+.id-stage { position: relative; direction: ltr; min-height: 0; overflow: hidden; background: var(--stage); user-select: none; -webkit-user-select: none; }
+.id-stage canvas:not(.loupe) { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.id-stage canvas:focus-visible { outline-offset: -3px; }
+.id-stage.plain .id-line { display: none; }
+.id-line { position: absolute; z-index: 1; padding: 0; border: 0; background: transparent; touch-action: none; -webkit-touch-callout: none; }
+.id-line::before { content: ''; position: absolute; background: #fff; box-shadow: 0 0 0 1.5px #0f766e; }
+.id-line::after { content: attr(data-text); position: absolute; padding: 3px 10px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 0 0 1.5px #fff; }
+.id-line.crown, .id-line.chin { left: 0; right: 0; width: 100%; height: 40px; margin-top: -20px; cursor: ns-resize; }
+.id-line.crown::before, .id-line.chin::before { left: 0; right: 0; top: 19px; height: 2px; }
+.id-line.crown::after, .id-line.chin::after { right: 10px; top: 7px; }
+/* 头顶线能抓的地方偏上，下巴线偏下，两条线靠近时也分得开 */
+.id-line.crown { height: 34px; margin-top: -26px; } .id-line.crown::before { top: 25px; } .id-line.crown::after { top: 0; }
+.id-line.chin { height: 34px; margin-top: -8px; } .id-line.chin::before { top: 7px; } .id-line.chin::after { top: 11px; }
+.id-line.mid { top: 0; bottom: 0; width: 36px; margin-left: -18px; cursor: ew-resize; z-index: 0; }
+.id-line.mid::before { left: 17.5px; top: 0; bottom: 0; width: 1px; opacity: .75; }
+.id-line.mid::after { bottom: 10px; left: 50%; transform: translateX(-50%); }
+.id-line:focus-visible { outline: none; } .id-line:focus-visible::after { background: #134e4a; box-shadow: 0 0 0 3px var(--focus); }
+.id-panel { display: flex; flex-direction: column; gap: 16px; }
+.id-panel h1 { margin: 0 0 12px; font-size: 20px; line-height: 1.3; }
+.id-photo .id-panel h1 { display: none; }
+.id-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.id-selects label { min-width: 0; }
+.id-work { display: flex; flex-direction: column; gap: 16px; }
+.steps.three { grid-template-columns: repeat(3, 1fr); }
+.id-panel .actions { flex-wrap: nowrap; } .id-panel .actions button { flex: 1; white-space: normal; }
+.id-now { margin: 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #f59e0b 16%, var(--card)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.id-now.good { background: var(--accent-soft); color: var(--accent); }
+.id-result { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 14px; align-items: start; }
+#id-preview { width: 100%; border: 1px solid var(--line); background: var(--stage); }
+.checks { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; }
+.checks li { display: flex; gap: 8px; }
+.checks b { display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 1; }
+.checks .warn b { background: #b45309; color: #fff; }
+.checks .bad b { background: #c2271f; color: #fff; }
+.checks .bad span { color: var(--danger); font-weight: 600; }
+.checks.look { padding-inline-start: 18px; list-style: disc; } .checks.look li { display: list-item; }
+.id-panel strong.field-name { margin-bottom: -6px; }
+.id-print { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.id-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.id-card dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+.id-card dt { color: var(--muted); } .id-card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.id-card .note { margin: 0; font-size: 14px; }
+.id-card a { color: var(--accent); overflow-wrap: anywhere; }
+.id-panel .privacy { align-self: start; margin: 0; }
+
 /* 裁剪框 */
 .crop-layer { position: absolute; inset: 0; overflow: hidden; z-index: 2; }
 .crop-box { position: absolute; border: 1.5px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); cursor: move; touch-action: none; }
@@ -279,6 +331,19 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .multi.collage .multi-bar .ghost { min-height: 40px; padding-inline: 12px; font-size: 14px; }
   .cell-bar { min-height: 44px; }
   #cell-swap span { display: none; }
+  /* 证件照：没选照片时先选证件，再选照片；有照片时图在上、选项在下面滚动 */
+  .idphoto { height: auto; min-height: 100dvh; overflow: visible; }
+  .idphoto .id-view { display: flex; flex-direction: column; }
+  .id-area { order: 1; padding: 0 12px 20px; }
+  .id-area .drop { width: 100%; min-height: 170px; }
+  .idphoto .id-panel { height: auto; padding: 16px 12px; border: 0; gap: 14px; }
+  .id-photo.idphoto { height: 100dvh; overflow: hidden; }
+  .id-photo .id-area { order: 0; flex: 0 0 min(50dvh, 420px); padding: 0; }
+  .id-photo.idphoto .id-panel { flex: 1; min-height: 0; border-top: 1px solid var(--line); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .id-photo .id-pick { order: 1; }
+  .id-photo .id-card { order: 2; } .id-photo .id-panel > .hint { order: 3; } .id-photo .id-panel > .privacy { order: 4; }
+  .id-photo.idphoto .top { min-height: 52px; padding-block: 4px; }
+  .idphoto .panel strong.field-name { display: block; }
   .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .draft { flex-wrap: wrap; }
   .draft .primary { flex: 1 0 100%; }
