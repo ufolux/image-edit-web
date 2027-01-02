@@ -1,12 +1,15 @@
 import './style.css';
 import { $, toast } from './dom';
 import { LOCALES, getLang, initLang, onLang, setLang, t } from './i18n';
+import { describe, followLang, pageUrl, startPage } from './site';
 import { clearDraft, readSource, readState } from './io/draft';
 
 const langSelect = $<HTMLSelectElement>('lang');
 for (const { code, name } of LOCALES) langSelect.append(new Option(name, code));
 await initLang().catch((e) => console.error(e));
 langSelect.value = getLang();
+describe();
+onLang(followLang);
 langSelect.addEventListener('change', () => {
   setLang(langSelect.value).catch((e) => {
     console.error(e);
@@ -18,15 +21,24 @@ langSelect.addEventListener('change', () => {
 // ---------- 四个页面：首页、编辑器、多图、证件照 ----------
 
 type View = 'home' | 'editing' | 'multi' | 'idphoto';
-/** 证件照有自己的网址，可以直接分享和收藏 */
+/** 证件照有自己的网址 /id-photo/；从首页点进去时地址加 #id-photo，以前分享出去的这种地址也还能用 */
 const ID_HASH = '#id-photo';
+/** 拼图和批量处理的网址打开时是自己的说明页，选了图就直接进对应的功能 */
+const startMode = startPage === 'collage' || startPage === 'batch' ? startPage : null;
+let onIdPage = startPage === 'id';
 let view: View = 'home';
 function show(next: View): void {
   view = next;
   document.body.classList.toggle('editing', next === 'editing');
   document.body.classList.toggle('multi', next === 'multi');
   document.body.classList.toggle('idphoto', next === 'idphoto');
-  if ((location.hash === ID_HASH) !== (next === 'idphoto')) history.replaceState(null, '', next === 'idphoto' ? ID_HASH : location.pathname + location.search);
+  if (onIdPage && next !== 'idphoto') {
+    onIdPage = false;
+    history.replaceState(null, '', pageUrl('home'));
+  } else if (!onIdPage && (location.hash === ID_HASH) !== (next === 'idphoto')) {
+    history.replaceState(null, '', next === 'idphoto' ? ID_HASH : location.pathname + location.search);
+  }
+  describe(next === 'idphoto' ? 'id' : startMode ?? 'home');
   if (next === 'home') void showDraft();
 }
 
@@ -75,6 +87,14 @@ function pick(input: Iterable<File> | null | undefined): void {
     return;
   }
   void task(async () => {
+    if (view === 'home' && startMode && images.length) {
+      const m = await loadMulti();
+      m.clear();
+      m.setMode(startMode);
+      show('multi');
+      void m.add(images);
+      return;
+    }
     if (view === 'editing' && images.length) {
       // 正在用贴纸工具时，拖入或粘贴的图片当作贴纸放上去
       const app = await loadEditor();
@@ -99,11 +119,17 @@ const input = $<HTMLInputElement>('file');
 input.addEventListener('change', () => { pick(input.files); input.value = ''; });
 for (const id of ['drop', 'new', 'multi-add', 'id-drop', 'id-change']) $(id).addEventListener('click', () => input.click());
 const openMulti = (mode: 'batch' | 'collage') => task(async () => { (await loadMulti()).setMode(mode); show('multi'); });
-$('open-multi').addEventListener('click', () => void openMulti('batch'));
-$('open-collage').addEventListener('click', () => void openMulti('collage'));
+/** 这几个入口是链接，搜索引擎能跟着走；直接点时在本页打开，按着 Ctrl、⌘ 点照常开新标签页。 */
+const onLink = (id: string, open: () => Promise<void>) => $(id).addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  void open();
+});
+onLink('open-multi', () => openMulti('batch'));
+onLink('open-collage', () => openMulti('collage'));
 const openId = () => task(async () => { (await loadId()).start(); show('idphoto'); });
-$('open-id').addEventListener('click', () => void openId());
-if (location.hash === ID_HASH) void openId();
+onLink('open-id', openId);
+if (onIdPage || location.hash === ID_HASH) void openId();
 $('home').addEventListener('click', () => {
   if (view === 'home') return;
   void (async () => {

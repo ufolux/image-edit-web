@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': 'Bild-Schnellkorrektur',
-  'app.title': 'Bild-Schnellkorrektur · Zuschneiden, markieren, verpixeln ohne Upload',
-  'app.desc': 'Bilder im Browser zuschneiden, anpassen, markieren und verpixeln. Nichts wird hochgeladen.',
+  'app.title': 'Kostenlose Bildbearbeitung im Browser: zuschneiden, beschriften, verpixeln | Bild-Schnellkorrektur',
+  'app.desc': 'Fotos und Screenshots zuschneiden, anpassen, beschriften und private Details unkenntlich machen. Kostenlos, ohne Konto, und Bilder werden nie hochgeladen.',
 
   privacy: 'Bilder bleiben in deinem Browser und werden nie hochgeladen',
 
   'lang.label': 'Sprache',
+  'lang.others': 'Diese Seite in anderen Sprachen',
 
   'drop.title': 'Bilder hierher ziehen oder zum Auswählen klicken',
   'drop.hint': 'JPG, PNG, WebP oder HEIC. Screenshot einfügen oder mehrere Bilder zusammen bearbeiten',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': 'Pass-, Visum- und Ausweisfotos selbst erstellen',
+  'page.id.desc': 'Erstelle Pass-, Visum- und Ausweisfotos für 21 Länder und Regionen. Auf das offizielle Format zugeschnitten, geprüft und bereit zum Herunterladen oder Drucken. Kostenlos, und dein Foto wird nie hochgeladen.',
+  'page.collage.title': 'Fotocollage erstellen',
+  'page.collage.desc': 'Mehrere Fotos in einem Bild. Layout wählen, Trennlinien ziehen, Format, Abstand und Hintergrund einstellen. Kostenlos, ohne Konto, und Fotos werden nie hochgeladen.',
+  'page.batch.title': 'Viele Bilder auf einmal verkleinern, umwandeln und verbinden',
+  'page.batch.desc': 'Ändere die Größe vieler Bilder auf einmal, wandle HEIC in JPG, PNG oder WebP um, füge ein Text-Wasserzeichen hinzu oder verbinde sie zu einem langen Bild. Kostenlos, und Bilder werden nie hochgeladen.',
 
   'landing.title': 'Bild schnell anpassen und verschicken',
   'landing.crop': 'Zuschneiden und ausrichten',

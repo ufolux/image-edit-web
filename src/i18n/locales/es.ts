@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': 'Retoque rápido',
-  'app.title': 'Retoque rápido · Recorta, anota y oculta datos sin subir imágenes',
-  'app.desc': 'Recorta, ajusta, anota y oculta datos en tu navegador. No se sube nada.',
+  'app.title': 'Editor de fotos gratis en el navegador: recortar, anotar, difuminar | Retoque rápido',
+  'app.desc': 'Recorta, ajusta, anota y oculta datos privados en fotos y capturas de pantalla. Gratis, sin cuenta, y las imágenes nunca se suben.',
 
   privacy: 'Las imágenes se quedan en tu navegador y nunca se suben',
 
   'lang.label': 'Idioma',
+  'lang.others': 'Esta página en otros idiomas',
 
   'drop.title': 'Suelta imágenes aquí o haz clic para elegir',
   'drop.hint': 'JPG, PNG, WebP o HEIC. Pega una captura, o elige varias para editarlas juntas',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': 'Fotos para pasaporte, visado y documento de identidad',
+  'page.id.desc': 'Haz fotos para pasaporte, visado y documento de identidad de 21 países y regiones. Con el tamaño oficial, comprobadas y listas para descargar o imprimir. Gratis, y tu foto nunca se sube.',
+  'page.collage.title': 'Hacer un collage de fotos',
+  'page.collage.desc': 'Combina varias fotos en una. Elige un diseño, arrastra los separadores y ajusta la proporción, el espacio y el fondo. Gratis, sin cuenta, y las fotos nunca se suben.',
+  'page.batch.title': 'Redimensionar, convertir y unir varias imágenes',
+  'page.batch.desc': 'Cambia el tamaño de muchas imágenes a la vez, convierte HEIC a JPG, PNG o WebP, añade una marca de agua de texto o únelas en una imagen larga. Gratis, y las imágenes nunca se suben.',
 
   'landing.title': 'Arregla una imagen y envíala',
   'landing.crop': 'Recortar y enderezar',

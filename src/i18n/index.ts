@@ -1,23 +1,11 @@
 /** 界面多语言。每种语言是单独的 chunk，只下载当前这一种。 */
+import { LOCALES } from './list';
 import type zh from './locales/zh-CN';
 
 export type Key = keyof typeof zh;
 export type Messages = Record<Key, string>;
 
-export const LOCALES: readonly { code: string; name: string; rtl?: boolean }[] = [
-  { code: 'en', name: 'English' },
-  { code: 'zh-CN', name: '简体中文' },
-  { code: 'zh-TW', name: '繁體中文' },
-  { code: 'es', name: 'Español' },
-  { code: 'fr', name: 'Français' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'pt-BR', name: 'Português (Brasil)' },
-  { code: 'ru', name: 'Русский' },
-  { code: 'ja', name: '日本語' },
-  { code: 'ko', name: '한국어' },
-  { code: 'ar', name: 'العربية', rtl: true },
-  { code: 'hi', name: 'हिन्दी' },
-];
+export { LOCALES };
 
 const STORE = 'image-edit-web:lang';
 const loaders = import.meta.glob<{ default: Messages }>('./locales/*.ts');
@@ -55,27 +43,28 @@ export function translate(root: ParentNode): void {
   root.querySelectorAll<HTMLInputElement>('[data-i18n-hint]').forEach((el) => (el.placeholder = t(el.dataset.i18nHint as Key)));
 }
 
+/** 记住选的语言。 */
+export function rememberLang(code: string): void {
+  try { localStorage.setItem(STORE, code); } catch { /* 隐私模式下存不了，不影响使用 */ }
+}
+
 export async function setLang(code: string, save = true): Promise<void> {
   const next = LOCALES.find((l) => l.code === code) ?? LOCALES[0];
   dict = (await loaders[`./locales/${next.code}.ts`]()).default;
   lang = next.code;
-  if (save) {
-    try { localStorage.setItem(STORE, lang); } catch { /* 隐私模式下存不了，不影响使用 */ }
-  }
+  if (save) rememberLang(lang);
   const root = document.documentElement;
   root.lang = lang;
   root.dir = next.rtl ? 'rtl' : 'ltr';
-  document.title = t('app.title');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', t('app.desc'));
   translate(document);
   root.classList.remove('wait');
   listeners.forEach((fn) => fn());
 }
 
-/** 选语言的顺序：地址栏 ?lang=、上次选的、浏览器语言、英文。 */
+/** 选语言的顺序：地址栏 ?lang=、网址固定的语言（/zh-cn/ 等）、上次选的、浏览器语言、英文。 */
 export async function initLang(): Promise<void> {
   let saved: string | null = null;
   try { saved = localStorage.getItem(STORE); } catch { /* 同上 */ }
   const url = new URLSearchParams(location.search).get('lang');
-  await setLang(matchLocale([url, saved, ...(navigator.languages ?? [navigator.language])].filter((s): s is string => !!s)), false);
+  await setLang(matchLocale([url, document.documentElement.dataset.lang, saved, ...(navigator.languages ?? [navigator.language])].filter((s): s is string => !!s)), false);
 }

@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': 'Retoque rápido',
-  'app.title': 'Retoque rápido · Recorte, anote e oculte dados sem enviar imagens',
-  'app.desc': 'Recorte, ajuste, anote e oculte dados no navegador. Nada é enviado.',
+  'app.title': 'Editor de fotos grátis no navegador: cortar, anotar, desfocar | Retoque rápido',
+  'app.desc': 'Corte, ajuste, anote e esconda dados privados em fotos e capturas de tela. Grátis, sem conta, e as imagens nunca são enviadas.',
 
   privacy: 'As imagens ficam no seu navegador e nunca são enviadas',
 
   'lang.label': 'Idioma',
+  'lang.others': 'Esta página em outros idiomas',
 
   'drop.title': 'Solte imagens aqui ou clique para escolher',
   'drop.hint': 'JPG, PNG, WebP ou HEIC. Cole uma captura ou escolha várias para editar juntas',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': 'Foto para passaporte, visto e documento de identidade',
+  'page.id.desc': 'Faça fotos para passaporte, visto e documento de identidade de 21 países e regiões. No tamanho oficial, conferidas e prontas para baixar ou imprimir. Grátis, e sua foto nunca é enviada.',
+  'page.collage.title': 'Fazer colagem de fotos',
+  'page.collage.desc': 'Junte várias fotos em uma só. Escolha um layout, arraste as divisórias e ajuste a proporção, o espaço e o fundo. Grátis, sem conta, e as fotos nunca são enviadas.',
+  'page.batch.title': 'Redimensionar, converter e juntar várias imagens',
+  'page.batch.desc': 'Redimensione muitas imagens de uma vez, converta HEIC para JPG, PNG ou WebP, adicione marca d’água de texto ou junte tudo em uma imagem longa. Grátis, e as imagens nunca são enviadas.',
 
   'landing.title': 'Ajuste uma imagem e envie',
   'landing.crop': 'Recortar e endireitar',
