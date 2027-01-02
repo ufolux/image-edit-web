@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="在浏览器里裁剪、调色、标注和打码，图片不会上传到任何服务器。" />
     <meta name="theme-color" content="#0f766e" />
-    <title>图片快修 · 裁剪、标注、打码，图片不上传</title>
-    <!-- 文字换成对应语言后再显示，避免先闪一下中文。脚本没跑起来时 3 秒后照常显示 -->
-    <script>document.documentElement.classList.add('wait'); setTimeout(() => document.documentElement.classList.remove('wait'), 3000);</script>
+    <title>在线图片编辑：裁剪、标注、打码，图片不上传 | 图片快修</title>
+    <!-- 文字换成对应语言后再显示，避免先闪一下中文。脚本没跑起来时 3 秒后照常显示。构建后由 scripts/pages.mjs 换掉 -->
+    <script data-wait>document.documentElement.classList.add('wait'); setTimeout(() => document.documentElement.classList.remove('wait'), 3000);</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -49,9 +49,9 @@
         <span data-i18n="drop.hint">支持 JPG、PNG、WebP、HEIC。截图可以直接粘贴，多选可以拼图或批量处理</span>
       </button>
       <div class="more">
-        <button type="button" class="ghost" id="open-id"><svg class="ico" aria-hidden="true"><use href="#i-id"/></svg><span data-i18n="landing.id">护照、签证和证件照</span></button>
-        <button type="button" class="ghost" id="open-collage"><svg class="ico" aria-hidden="true"><use href="#i-collage"/></svg><span data-i18n="multi.collage">拼图</span></button>
-        <button type="button" class="ghost" id="open-multi"><svg class="ico" aria-hidden="true"><use href="#i-stack"/></svg><span data-i18n="landing.multi">批量处理和拼长图</span></button>
+        <a class="ghost" id="open-id" href="id-photo/" data-page="id"><svg class="ico" aria-hidden="true"><use href="#i-id"/></svg><span data-i18n="landing.id">护照、签证和证件照</span></a>
+        <a class="ghost" id="open-collage" href="collage/" data-page="collage"><svg class="ico" aria-hidden="true"><use href="#i-collage"/></svg><span data-i18n="multi.collage">拼图</span></a>
+        <a class="ghost" id="open-multi" href="batch/" data-page="batch"><svg class="ico" aria-hidden="true"><use href="#i-stack"/></svg><span data-i18n="landing.multi">批量处理和拼长图</span></a>
       </div>
       <p class="privacy"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="privacy">图片只在你的浏览器里处理，不会上传</span></p>
       <ul class="features">
@@ -64,6 +64,10 @@
         <li><svg class="ico" aria-hidden="true"><use href="#i-frame"/></svg><span data-i18n="landing.frame">给截图加背景</span></li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-collage"/></svg><span data-i18n="landing.collage">多张图拼成一张</span></li>
       </ul>
+      <footer>
+        <nav class="langs" id="langs" data-i18n-label="lang.others"></nav>
+        <a href="https://skyfly.xyz/">SkyFly</a>
+      </footer>
     </main>
 
     <div class="editor">

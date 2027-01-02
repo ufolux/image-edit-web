@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': 'Retouche rapide',
-  'app.title': 'Retouche rapide · Recadrer, annoter et masquer sans envoi',
-  'app.desc': 'Recadrez, ajustez, annotez et masquez dans votre navigateur. Rien n’est envoyé.',
+  'app.title': 'Éditeur de photos gratuit dans le navigateur : recadrer, annoter, flouter | Retouche rapide',
+  'app.desc': 'Recadrez, ajustez, annotez et masquez les détails privés d’une photo ou d’une capture d’écran. Gratuit, sans compte, et les images ne sont jamais envoyées.',
 
   privacy: 'Vos images restent dans votre navigateur, sans aucun envoi',
 
   'lang.label': 'Langue',
+  'lang.others': 'Cette page dans d’autres langues',
 
   'drop.title': 'Déposez des images ici ou cliquez pour choisir',
   'drop.hint': 'JPG, PNG, WebP ou HEIC. Collez une capture, ou choisissez-en plusieurs pour les traiter ensemble',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': 'Photo de passeport, visa et identité en ligne',
+  'page.id.desc': 'Créez des photos de passeport, de visa et d’identité pour 21 pays et régions. Recadrées au format officiel, vérifiées, prêtes à télécharger ou à imprimer. Gratuit, et votre photo n’est jamais envoyée.',
+  'page.collage.title': 'Créer un collage de photos',
+  'page.collage.desc': 'Réunissez plusieurs photos en une seule. Choisissez une disposition, déplacez les séparateurs, réglez le format, l’espacement et le fond. Gratuit, sans compte, et les photos ne sont jamais envoyées.',
+  'page.batch.title': 'Redimensionner, convertir et assembler des images par lot',
+  'page.batch.desc': 'Redimensionnez plusieurs images à la fois, convertissez HEIC en JPG, PNG ou WebP, ajoutez un filigrane texte ou assemblez-les en une longue image. Gratuit, et les images ne sont jamais envoyées.',
 
   'landing.title': 'Corrigez une image et envoyez-la',
   'landing.crop': 'Recadrer et redresser',

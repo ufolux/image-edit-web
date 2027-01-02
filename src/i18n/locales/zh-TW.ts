@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': '圖片快修',
-  'app.title': '圖片快修 · 裁切、標註、打馬賽克，圖片不上傳',
-  'app.desc': '在瀏覽器裡裁切、調色、標註和打馬賽克，圖片不會上傳到任何伺服器。',
+  'app.title': '線上圖片編輯：裁切、標註、打碼，圖片不上傳 | 圖片快修',
+  'app.desc': '在瀏覽器裡為照片和截圖裁切、調色、加文字箭頭、打碼。免費，不用註冊，圖片不會上傳到任何伺服器。',
 
   privacy: '圖片只在你的瀏覽器裡處理，不會上傳',
 
   'lang.label': '語言',
+  'lang.others': '本頁的其他語言',
 
   'drop.title': '拖入圖片，或點擊選擇',
   'drop.hint': '支援 JPG、PNG、WebP、HEIC。截圖可以直接貼上，多選可以拼圖或批次處理',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': '護照、簽證和證件照線上製作',
+  'page.id.desc': '線上製作 21 個國家和地區的護照、簽證和證件照：依官方尺寸自動裁切並檢查，可以下載，也能排版列印。免費，照片不上傳。',
+  'page.collage.title': '線上拼圖：多張照片拼成一張',
+  'page.collage.desc': '把多張照片拼成一張：選版面，拖動分隔線，調比例、間距和背景。免費，不用註冊，照片不上傳。',
+  'page.batch.title': '圖片批次處理和拼長圖',
+  'page.batch.desc': '一次為多張圖片改尺寸、加文字浮水印，把 HEIC 轉成 JPG、PNG 或 WebP，也能拼成一張長圖。免費，圖片不上傳。',
 
   'landing.title': '改一張圖，馬上傳出去',
   'landing.crop': '裁切和拉直',

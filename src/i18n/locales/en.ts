@@ -2,15 +2,24 @@ import type { Messages } from '..';
 
 export default {
   'app.name': 'Quick Image Fix',
-  'app.title': 'Quick Image Fix · Crop, annotate and redact without uploading',
-  'app.desc': 'Crop, adjust, annotate and redact images in your browser. Nothing is uploaded.',
+  'app.title': 'Free photo editor in your browser: crop, annotate, blur | Quick Image Fix',
+  'app.desc': 'Crop, adjust, annotate and blur out private details in a photo or screenshot. Free, no account, and images are never uploaded.',
 
   privacy: 'Images stay in your browser and are never uploaded',
 
   'lang.label': 'Language',
+  'lang.others': 'This page in other languages',
 
   'drop.title': 'Drop images here, or click to choose',
   'drop.hint': 'JPG, PNG, WebP or HEIC. Paste a screenshot, or pick several to edit them together',
+
+  // 各个网址自己的标题和简介
+  'page.id.title': 'Passport, visa and ID photo maker',
+  'page.id.desc': 'Make passport, visa and ID photos for 21 countries and regions. Cropped to the official size, checked, and ready to download or print. Free, and your photo is never uploaded.',
+  'page.collage.title': 'Photo collage maker',
+  'page.collage.desc': 'Combine several photos into one. Pick a layout, drag the dividers, and set the ratio, spacing and background. Free, no account, and photos are never uploaded.',
+  'page.batch.title': 'Batch resize, convert and stitch images',
+  'page.batch.desc': 'Resize many images at once, turn HEIC into JPG, PNG or WebP, add a text watermark, or stitch them into one long image. Free, and images are never uploaded.',
 
   'landing.title': 'Fix one image and send it',
   'landing.crop': 'Crop and straighten',
