@@ -224,9 +224,10 @@ function checks(px: ImageData): Check[] {
   add(k > 1.5 ? 'bad' : k > 1.02 ? 'warn' : 'ok', k > 1.5 ? 'id.c.tiny' : k > 1.02 ? 'id.c.small' : 'id.c.sharp');
   let bg = background(px, v.top + v.head * 0.45);
   // 头发占满上面两个角时，到照片更靠外的地方去看背景
-  const wide = { x: f.x - f.w * 0.3, y: f.y - f.h * 0.12, w: f.w * 1.6, h: f.h * 1.2 };
+  const [x0, y0] = [Math.max(-p.width / 2, f.x - f.w * 0.3), Math.max(-p.height / 2, f.y - f.h * 0.12)];
+  const wide = { x: x0, y: y0, w: Math.min(p.width / 2, f.x + f.w * 1.3) - x0, h: f.y + f.h - y0 };
   const c = stage.render(Math.round((wide.w / wide.h) * 320), 320, wide);
-  const around = background(ctx2d(c, true).getImageData(0, 0, c.width, c.height), (v.top + v.head * 0.45 + 0.12) / 1.2);
+  const around = background(ctx2d(c, true).getImageData(0, 0, c.width, c.height), (f.y - y0 + (v.top + v.head * 0.45) * f.h) / wide.h);
   freeCanvas(c);
   if (hairFills(px, v.top, around.rgb)) { add('warn', 'id.c.hair'); bg = around; }
   if (spec.bg) {

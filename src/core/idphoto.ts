@@ -110,7 +110,8 @@ export function background({ data, width: w, height }: Pixels, eyeLine: number):
   const ch = Math.max(2, Math.round(height * 0.08));
   const corners = [0, w - cw].map((x0) => {
     const px: [number, number, number][] = [];
-    for (let y = 0; y < ch; y++) for (let x = x0; x < x0 + cw; x++) if (data[(y * w + x) * 4 + 3] > 127) px.push(at(y * w + x));
+    // 照片转正后角上会露出空白，跳过空白往下找
+    for (let y = 0; y < h && px.length < cw * ch; y++) for (let x = x0; x < x0 + cw; x++) if (data[(y * w + x) * 4 + 3] > 127) px.push(at(y * w + x));
     return [0, 1, 2].map((c) => median(px.map((p) => p[c]))) as [number, number, number];
   });
   // 0 没看过，1 背景，2 连着头的，3 照片外面

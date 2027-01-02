@@ -89,6 +89,10 @@ describe('检查', () => {
     const plain = background(img((x, y) => (x > 25 && x < 65 && y > 15 ? [60, 40, 30] : [245, 246, 244])), 0.45);
     expect(plain.rgb).toEqual([245, 246, 244]);
     expect(plain.mess).toBeLessThan(0.05);
+    // 上面一截是空白（照片转正后露出来的角），不能当成黑色背景
+    const blank = img(() => [245, 245, 245]);
+    for (let i = 0; i < 90 * 20; i++) blank.data.fill(0, i * 4, i * 4 + 4);
+    expect(background(blank, 0.45)).toEqual({ rgb: [245, 245, 245], mess: 0, uneven: 0 });
     const shade = background(img((x) => (x < 45 ? [240, 240, 240] : [150, 150, 150])), 0.45);
     expect(shade.uneven).toBeGreaterThan(60);
     // 又大又蓬的深色头发占满两侧，也不算背景

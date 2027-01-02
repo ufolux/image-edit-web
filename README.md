@@ -28,7 +28,7 @@
 
 ## 架构
 
-- **按需加载**：首页约 15 KB（gzip）。编辑器和 [Fabric.js](https://fabricjs.com/)（MIT）约 110 KB，选图时才下载。贴纸是微软的 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT），整组约 28 KB，打开贴纸面板时才下载。WebP 编码器 [@jsquash/webp](https://github.com/jamsinclair/jSquash)（Apache-2.0）约 130 KB，只有 Safari 导出 WebP 时才下载。HEIC 解码器 [libheif](https://github.com/strukturag/libheif)（经 [libheif-js](https://github.com/catdad-experiments/libheif-js)，LGPL-3.0）约 530 KB，只有浏览器自己打不开 HEIC 时才下载，在后台线程里运行。ZIP 用 [fflate](https://github.com/101arrowz/fflate)（MIT）。
+- **按需加载**：首页约 21 KB（gzip）。编辑器和 [Fabric.js](https://fabricjs.com/)（MIT）约 110 KB，选图时才下载。贴纸是微软的 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT），整组约 28 KB，打开贴纸面板时才下载。WebP 编码器 [@jsquash/webp](https://github.com/jamsinclair/jSquash)（Apache-2.0）约 130 KB，只有 Safari 导出 WebP 时才下载。HEIC 解码器 [libheif](https://github.com/strukturag/libheif)（经 [libheif-js](https://github.com/catdad-experiments/libheif-js)，LGPL-3.0）约 530 KB，只有浏览器自己打不开 HEIC 时才下载，在后台线程里运行。ZIP 用 [fflate](https://github.com/101arrowz/fflate)（MIT）。
 - **不损失画质**：裁剪、旋转、拉直和缩放记成一个“原图到当前画面”的矩阵，每次都从原图重画一次。反复操作不会越改越糊，历史记录也几乎不占内存。
 - **预览和导出分开**：屏幕上用缩小的预览图，导出时按原尺寸重新计算。
 - **透视**：画布自己不会透视变换，所以矩阵扩成 3×3，按矩阵逐个像素从原图取样。之后的旋转、裁剪仍然合进同一个矩阵。打码框拉正后取外接范围，宁可多盖一点。

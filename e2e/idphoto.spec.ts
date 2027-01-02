@@ -138,7 +138,7 @@ test('拖线、方向键和滑块，头部大小跟着变；露出空白时不�
   expect((await line.boundingBox())!.y).toBeLessThan(after.y);
   await goTo(page, 'frame');
   await expect(page.locator('#id-now')).toHaveClass(/good/);
-  await page.locator('#id-zoom').fill('20');
+  await page.locator('#id-zoom').fill('0');
   await expect(page.locator('#id-now')).not.toHaveClass(/good/);
   await goTo(page, 'save');
   await expect(page.locator('#id-checks')).toContainText('照片边上不够');
