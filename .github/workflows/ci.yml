@@ -23,6 +23,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      # 临时：把打包结果打到日志里，做试用页，合并前删掉
+      - run: |
+          cd dist && find . -type f -size -400k ! -name '*.wasm' | sort > /tmp/l && cat /tmp/l && tar czf /tmp/t.tgz -T /tmp/l && sha256sum /tmp/t.tgz
+          for n in 1 2; do echo "TRIAL $n"; base64 -w 3000 /tmp/t.tgz | sed 's/^/T64 /'; echo TRIALEND; done
 
   # 在真实的浏览器内核里逐项操作，并检查导出图片的像素
   browser:

@@ -337,6 +337,11 @@ textarea[data-fabric="textarea"] { font-size: 16px !important; width: 1px !impor
   .id-area { order: 1; padding: 0 12px 20px; }
   .id-area .drop { width: 100%; min-height: 170px; }
   .idphoto .id-panel { height: auto; padding: 16px 12px; border: 0; gap: 14px; }
+  /* 还没选照片时，把选照片的框放在说明前面，不用往下翻 */
+  .idphoto:not(.id-photo) .id-view { gap: 14px; padding: 16px 12px 20px; background: var(--card); }
+  .idphoto:not(.id-photo) .id-panel { display: contents; }
+  .idphoto:not(.id-photo) .id-area { padding: 0; }
+  .idphoto:not(.id-photo) .id-panel > .hint, .idphoto:not(.id-photo) .id-panel > .privacy { order: 2; }
   .id-photo.idphoto { height: 100dvh; overflow: hidden; }
   .id-photo .id-area { order: 0; flex: 0 0 min(50dvh, 420px); padding: 0; }
   .id-photo.idphoto .id-panel { flex: 1; min-height: 0; border-top: 1px solid var(--line); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
