@@ -39,6 +39,8 @@ export interface Spec {
   top?: Range;
   bottom?: Range;
   eyes?: Range;
+  /** 眼睛高度官方写的是“应当”，不是“必须” */
+  eyesSoft?: boolean;
   /** 脸的中线可以偏离正中多少，占宽度 */
   center?: number;
   /** white 只收白色，offwhite 白或米白，light 浅色，grey 浅灰或奶油色，tint 浅色但不要白色，undefined 官方没写 */
@@ -96,15 +98,15 @@ export const SPECS: readonly Spec[] = [
   },
   // ---------- 美国 ----------
   {
-    id: 'us-visa-online', region: 'US', doc: 'visa', way: 'online', mode: 'make', px: [600, 600], pxMax: [1200, 1200], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no',
+    id: 'us-visa-online', region: 'US', doc: 'visa', way: 'online', mode: 'make', px: [600, 600], pxMax: [1200, 1200], head: [0.5, 0.69], eyes: [0.56, 0.69], eyesSoft: true, hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no',
     src: [`${STATE}/digital-image-requirements.html`, `${STATE}/photo-composition-template.html`],
   },
   {
-    id: 'us-visa-paper', region: 'US', doc: 'visa', way: 'paper', mode: 'make', mm: [50.8, 50.8], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', noEdit: true, glasses: 'no',
+    id: 'us-visa-paper', region: 'US', doc: 'visa', way: 'paper', mode: 'make', mm: [50.8, 50.8], head: [0.5, 0.69], eyes: [0.56, 0.69], eyesSoft: true, hair: true, bg: 'offwhite', noEdit: true, glasses: 'no',
     src: [`${STATE}.html`, `${STATE}/photo-composition-template.html`],
   },
   {
-    id: 'us-dv', region: 'US', doc: 'dv', way: 'online', mode: 'make', px: [600, 600], head: [0.5, 0.69], eyes: [0.56, 0.69], hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no', notes: ['idn.dv'],
+    id: 'us-dv', region: 'US', doc: 'dv', way: 'online', mode: 'make', px: [600, 600], head: [0.5, 0.69], eyes: [0.56, 0.69], eyesSoft: true, hair: true, bg: 'offwhite', kb: [null, 240], noEdit: true, glasses: 'no', notes: ['idn.dv'],
     src: [`${STATE}/photo-composition-template.html`, 'https://travel.state.gov/content/dam/visas/Diversity-Visa/DV-Instructions-Translations/DV-2026-Instructions-Translations/DV%202026%20Plain%20Language%20Instructions%20and%20FAQs.pdf'],
   },
   {

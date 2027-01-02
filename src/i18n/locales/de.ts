@@ -284,6 +284,7 @@ export default {
   'id.c.headbad': 'Kopfhöhe ist {v}, verlangt {r}',
   'id.c.pos': 'Kopfposition passt',
   'id.c.posbad': 'Kopf sitzt zu hoch oder zu tief. „Automatisch“ versuchen',
+  'id.c.eyes': 'Die Augen liegen bei {v} der Höhe, empfohlen sind {r}. Mit mehr Platz über und neben dem Kopf passt das Foto leichter',
   'id.c.center': 'Gesicht ist nicht mittig',
   'id.c.noface': 'Kein Gesicht gefunden, Neigung und Licht nicht prüfbar',
   'id.c.many': 'Anscheinend mehr als eine Person im Bild',

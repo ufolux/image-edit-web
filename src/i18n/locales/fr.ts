@@ -284,6 +284,7 @@ export default {
   'id.c.headbad': 'La tête mesure {v}, demandé {r}',
   'id.c.pos': 'La position de la tête convient',
   'id.c.posbad': 'La tête est trop haute ou trop basse. Essayez le cadrage auto',
+  'id.c.eyes': 'Les yeux sont à {v} de la hauteur ; la valeur conseillée est {r}. Une photo avec plus d’espace au-dessus et autour de la tête sera plus facile à cadrer',
   'id.c.center': 'Le visage n’est pas centré',
   'id.c.noface': 'Visage non trouvé : inclinaison et lumière non vérifiées',
   'id.c.many': 'Il semble y avoir plus d’une personne',

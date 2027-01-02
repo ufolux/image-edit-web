@@ -284,6 +284,7 @@ export default {
   'id.c.headbad': 'A cabeça tem {v}; o exigido é {r}',
   'id.c.pos': 'A posição da cabeça está certa',
   'id.c.posbad': 'A cabeça está alta ou baixa demais. Tente o enquadramento automático',
+  'id.c.eyes': 'Os olhos estão a {v} da altura; o recomendado é {r}. Uma foto com mais espaço acima e ao lado da cabeça é mais fácil de enquadrar',
   'id.c.center': 'O rosto não está centralizado',
   'id.c.noface': 'Rosto não encontrado; inclinação e luz não foram conferidas',
   'id.c.many': 'Parece haver mais de uma pessoa',

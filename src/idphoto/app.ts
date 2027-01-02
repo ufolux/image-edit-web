@@ -216,8 +216,9 @@ function checks(px: ImageData): Check[] {
   if (!inside(f, p.width, p.height, stage.deg, Math.max(1, f.w * 0.004))) add('bad', 'id.c.edge');
   const sized = fits({ ...v, top: 0.1, bottom: 0.1, eyes: undefined }, { head: spec.head });
   if (spec.head) add(sized ? 'ok' : 'bad', sized ? 'id.c.head' : 'id.c.headbad', { v: tall(v.head), r: tallRange(spec.head) });
-  const placed = fits({ ...v, head: 0 }, { ...spec, head: undefined }) && v.top > 0.01 && v.bottom > 0.02;
-  add(placed ? 'ok' : 'bad', placed ? 'id.c.pos' : 'id.c.posbad');
+  const placed = (strict: boolean) => fits({ ...v, head: 0 }, { ...spec, head: undefined }, strict) && v.top > 0.01 && v.bottom > 0.02;
+  if (!placed(true) && placed(false)) add('warn', 'id.c.eyes', { v: tall(v.eyes!), r: tallRange(spec.eyes!) });
+  else add(placed(true) ? 'ok' : 'bad', placed(true) ? 'id.c.pos' : 'id.c.posbad');
   if (Math.abs(v.side) > (spec.center ?? 0.05)) add(spec.center ? 'bad' : 'warn', 'id.c.center');
   if (!head) add('warn', 'id.c.noface');
   else {

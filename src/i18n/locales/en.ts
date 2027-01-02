@@ -284,6 +284,7 @@ export default {
   'id.c.headbad': 'Head height is {v}, required {r}',
   'id.c.pos': 'Head position is right',
   'id.c.posbad': 'Head is too high or too low. Try Auto-frame',
+  'id.c.eyes': 'Eyes are at {v} of the height; the official advice is {r}. A photo with more space above and beside the head is easier to fit',
   'id.c.center': 'Face is not centered',
   'id.c.noface': 'No face found, so tilt and lighting could not be checked',
   'id.c.many': 'There seems to be more than one person',

@@ -284,6 +284,7 @@ export default {
   'id.c.headbad': 'La cabeza mide {v}; se pide {r}',
   'id.c.pos': 'La posición de la cabeza es correcta',
   'id.c.posbad': 'La cabeza está muy arriba o muy abajo. Prueba el encuadre automático',
+  'id.c.eyes': 'Los ojos están al {v} de la altura; lo recomendado es {r}. Con más espacio encima y a los lados de la cabeza será más fácil encuadrar',
   'id.c.center': 'La cara no está centrada',
   'id.c.noface': 'No se ha encontrado la cara; no se pueden comprobar la inclinación ni la luz',
   'id.c.many': 'Parece que hay más de una persona',

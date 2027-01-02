@@ -89,6 +89,9 @@ test('不同肤色、发型、光线和背景，提醒给得准', async ({ page 
     await expect(warns, name).toContainText('背景干净');
     await expect(warns, name).toContainText('两边脸亮度均匀');
     if (name === 'b-deep') await shot(page, '54-id-deep');
+    // 头发高，美国签证的头高要算到头发顶，眼睛只能低一些；另外两张都合适
+    if (name === 'b-deep') await expect(warns).toContainText('两眼高度是');
+    else await expect(warns.locator('.warn'), name).toHaveCount(0);
   }
   await photo(page, 'd-side');
   await save(page);

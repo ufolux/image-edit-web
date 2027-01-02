@@ -70,6 +70,17 @@ describe('自动取景', () => {
     const edge: Marks = { crown: -400, chin: 260, mid: -560 };
     expect(inside(autoFrame(jp, edge, ratioOf(jp), 1200, 1600, 0), 1200, 1600, 0)).toBe(false);
   });
+  it('眼睛高度只是建议时，先保证头部大小和不露空白', () => {
+    const us = SPECS.find((s) => s.id === 'us-visa-online')!;
+    const usual: Marks = { crown: -300, chin: 200, mid: 0, eyes: -20 };
+    expect(fits(measure(autoFrame(us, usual, 1, 1200, 1600, 0), usual), us, true)).toBe(true);
+    // 头发很高、两边又不宽：眼睛只能低一些，照样裁得出来
+    const tall: Marks = { crown: -560, chin: 230, mid: 0, eyes: -65 };
+    const r = autoFrame(us, tall, 1, 1200, 1600, 0);
+    expect(inside(r, 1200, 1600, 0)).toBe(true);
+    expect(fits(measure(r, tall), us)).toBe(true);
+    expect(fits(measure(r, tall), us, true)).toBe(false);
+  });
   it('转正和转回来是一对', () => {
     const p = unturn(turn({ x: 30, y: 900 }, 1200, 1600, 7), 1200, 1600, 7);
     expect(p.x).toBeCloseTo(30);

@@ -9,6 +9,8 @@ export interface Rules {
   top?: readonly [number, number];
   bottom?: readonly [number, number];
   eyes?: readonly [number, number];
+  /** 眼睛高度只是“应当”：尽量照做，放不下时先保证头部大小 */
+  eyesSoft?: boolean;
   center?: number;
 }
 
@@ -48,8 +50,8 @@ export function measure(r: Rect, m: Marks): Measure {
     eyes: m.eyes === undefined ? undefined : (r.y + r.h - m.eyes) / r.h,
   };
 }
-export const fits = (v: Measure, s: Rules): boolean =>
-  within(v.head, s.head) && within(v.top, s.top) && within(v.bottom, s.bottom) && (v.eyes === undefined || within(v.eyes, s.eyes));
+export const fits = (v: Measure, s: Rules, strict = false): boolean =>
+  within(v.head, s.head) && within(v.top, s.top) && within(v.bottom, s.bottom) && (v.eyes === undefined || (s.eyesSoft && !strict) || within(v.eyes, s.eyes));
 
 /** 从 mid 往两边数，先试最理想的。 */
 function* spread(lo: number, hi: number, mid: number, n = 16): Generator<number> {
@@ -76,13 +78,15 @@ export function autoFrame(s: Rules, m: Marks, ratio: number, w: number, h: numbe
     return s.top ? (s.top[0] + s.top[1]) / 2 : free * 0.36;
   };
   let first: Rect | undefined;
-  for (const k of spread(lo, hi, want)) {
-    const [t0, t1] = s.top ?? [(1 - k) * 0.15, (1 - k) * 0.7];
-    for (const top of spread(t0, t1, Math.min(t1, Math.max(t0, ideal(k))))) {
-      const r = at(k, top);
-      if (!fits(measure(r, m), s)) continue;
-      first ??= r;
-      if (inside(r, w, h, deg)) return r;
+  for (const strict of s.eyesSoft ? [true, false] : [true]) {
+    for (const k of spread(lo, hi, want)) {
+      const [t0, t1] = s.top ?? [(1 - k) * 0.15, (1 - k) * 0.7];
+      for (const top of spread(t0, t1, Math.min(t1, Math.max(t0, ideal(k))))) {
+        const r = at(k, top);
+        if (!fits(measure(r, m), s, strict)) continue;
+        first ??= r;
+        if (inside(r, w, h, deg)) return r;
+      }
     }
   }
   return first ?? at(want, ideal(want));
