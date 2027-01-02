@@ -15,14 +15,18 @@ langSelect.addEventListener('change', () => {
   });
 });
 
-// ---------- 三个页面：首页、编辑器、多图 ----------
+// ---------- 四个页面：首页、编辑器、多图、证件照 ----------
 
-type View = 'home' | 'editing' | 'multi';
+type View = 'home' | 'editing' | 'multi' | 'idphoto';
+/** 证件照有自己的网址，可以直接分享和收藏 */
+const ID_HASH = '#id-photo';
 let view: View = 'home';
 function show(next: View): void {
   view = next;
   document.body.classList.toggle('editing', next === 'editing');
   document.body.classList.toggle('multi', next === 'multi');
+  document.body.classList.toggle('idphoto', next === 'idphoto');
+  if ((location.hash === ID_HASH) !== (next === 'idphoto')) history.replaceState(null, '', next === 'idphoto' ? ID_HASH : location.pathname + location.search);
   if (next === 'home') void showDraft();
 }
 
@@ -37,6 +41,9 @@ const loadMulti = () => (multi ??= import('./multi/app').then((m) => {
   });
   return m;
 }).catch((e) => { multi = undefined; throw e; }));
+
+let idphoto: Promise<typeof import('./idphoto/app')> | undefined;
+const loadId = () => (idphoto ??= import('./idphoto/app').catch((e) => { idphoto = undefined; throw e; }));
 
 let busy = false;
 async function task(work: () => Promise<void>): Promise<void> {
@@ -63,6 +70,10 @@ function pick(input: Iterable<File> | null | undefined): void {
     if (images.length) void loadMulti().then((m) => m.add(images)); else toast(t('msg.notimage'), true);
     return;
   }
+  if (view === 'idphoto') {
+    if (images.length) void task(async () => (await loadId()).open(images[0])); else toast(t('msg.notimage'), true);
+    return;
+  }
   void task(async () => {
     if (view === 'editing' && images.length) {
       // 正在用贴纸工具时，拖入或粘贴的图片当作贴纸放上去
@@ -86,14 +97,18 @@ function pick(input: Iterable<File> | null | undefined): void {
 
 const input = $<HTMLInputElement>('file');
 input.addEventListener('change', () => { pick(input.files); input.value = ''; });
-for (const id of ['drop', 'new', 'multi-add']) $(id).addEventListener('click', () => input.click());
+for (const id of ['drop', 'new', 'multi-add', 'id-drop', 'id-change']) $(id).addEventListener('click', () => input.click());
 const openMulti = (mode: 'batch' | 'collage') => task(async () => { (await loadMulti()).setMode(mode); show('multi'); });
 $('open-multi').addEventListener('click', () => void openMulti('batch'));
 $('open-collage').addEventListener('click', () => void openMulti('collage'));
+const openId = () => task(async () => { (await loadId()).start(); show('idphoto'); });
+$('open-id').addEventListener('click', () => void openId());
+if (location.hash === ID_HASH) void openId();
 $('home').addEventListener('click', () => {
   if (view === 'home') return;
   void (async () => {
     if (view === 'editing' && !(await (await loadEditor()).leave())) return;
+    if (view === 'idphoto') (await loadId()).close();
     show('home');
   })();
 });
