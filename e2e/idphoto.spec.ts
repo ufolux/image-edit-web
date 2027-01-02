@@ -42,7 +42,7 @@ async function get(page: Page, button: string): Promise<{ bytes: Buffer; name: s
     const k = c.getContext('2d')!;
     k.drawImage(im, 0, 0);
     const at = (x: number, y: number) => [...k.getImageData(Math.round(x * (c.width - 1)), Math.round(y * (c.height - 1)), 1, 1).data];
-    return { w: c.width, h: c.height, px: [at(0.03, 0.03), at(0.97, 0.03), at(0.5, 0.97)] };
+    return { w: c.width, h: c.height, px: [at(0.03, 0.03), at(0.97, 0.03), at(0.35, 0.985)] };
   }, bytes.toString('base64'));
   return { bytes, name: dl.suggestedFilename(), ...img };
 }
